@@ -300,6 +300,14 @@ async function offerNewFolders(): Promise<void> {
   settingsQueue = run.catch(() => {});
   await run.catch(() => { /* offered again at the next snapshot */ });
 }
+/** A newly found tool gets its limits read now rather than at the next scheduled check. */
+const askNew = (ids: ToolId[]) => { for (const id of ids) if (tools[id]?.found && hasLimits(id) && sources().includes(id)) poller.refresh(id); };
+/** What came to this computer since: a tool's first history folder, and a tool that was not here. Only file names are looked at to notice either. */
+async function findNew(): Promise<void> {
+  await offerNewFolders();
+  const late = TOOL_IDS.filter((t) => tools[t]?.found === false && seenTool(t).found);
+  if (late.length) { await discoverTools(late); askNew(late); }
+}
 ipcMain.handle("app:snapshot", async (): Promise<WireSnapshot> => {
   await offerNewFolders();
   return toWire(snapshot()) as WireSnapshot;
@@ -316,8 +324,7 @@ ipcMain.handle("app:rescan", async () => {
   const missing = TOOL_IDS.filter((id) => !tools[id]?.found);
   if (settings.folders) await discoverTools();
   else { for (const t of TOOL_IDS) tools[t] = seenTool(t); send({ tools, folderCandidates: folderCandidates() }); }
-  // A newly found tool gets its limits read now rather than at the next scheduled check.
-  for (const id of missing) if (tools[id]?.found && hasLimits(id) && sources().includes(id)) poller.refresh(id);
+  askNew(missing);
   await history.rescan();
   return { status: history.status, records: history.count, change: history.lastRead.change, errors: history.lastRead.errors, saveError: history.lastRead.saveError } satisfies RescanResult;
 });
@@ -461,7 +468,7 @@ function applyLogin() {
 }
 
 /** A look at the known places costs a few folder names, so a tool used for the first time shows well within a minute. */
-const NEW_FOLDERS_MS = 30e3;
+const FIND_NEW_MS = 30e3;
 let begun = false;
 /** Starts what runs a tool or calls out, once, and only after Start: until then Toolstat looks at file names alone. */
 function begin(): void {
@@ -469,7 +476,7 @@ function begin(): void {
   begun = true;
   void discoverTools().then(() => poller.run()).then(() => updater.start());
   setInterval(() => void updater.check(), 24 * 3600e3).unref();
-  setInterval(() => void offerNewFolders(), NEW_FOLDERS_MS).unref();
+  setInterval(() => void findNew(), FIND_NEW_MS).unref();
   hub.start(() => settings.limitIntervalMin);
   const refreshPrices = () => prices.refreshIfDue().then((changed) => { if (changed) send({ prices: prices.table }); });
   void refreshPrices();

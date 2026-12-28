@@ -34,3 +34,13 @@ it("a tool the person left out at Start stays unticked and unread when its first
   expect(app.sent.some((p) => p.change?.added.length)).toBe(false);
   expect((await app.snapshot()).settings.folders).toEqual([{ path: join(room.home, ".claude", "projects"), kind: "claude", enabled: false }]);
 });
+
+it("a tool installed after Start is asked for its limits once it is used, with no press", async () => {
+  room = new Room();
+  const app = await aMinuteAfter({ folders: [], seenFolders: [] }, () => { room.tool("claude", "echo 2.1.400", "echo 2.1.400"); room.session("first"); });
+  await vi.waitFor(async () => {
+    const s = await app.snapshot();
+    expect(s.tools.claude).toMatchObject({ found: true, version: "2.1.400" });
+    expect(s.limits.claude.lastAttempt?.state.kind).toBe("error"); // asked: this stand-in only knows its version
+  }, { timeout: 5000, interval: 200 });
+});
