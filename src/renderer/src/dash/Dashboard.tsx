@@ -274,7 +274,7 @@ export function Widget({ e, p, pick, first, last, onChange, onMove, onRemove, on
   const range = spec.ranged ? e.range : "month", sel = LIVE.has(e.kind) ? null : selectShared(p.records, scope, range, p.now), cur = sel?.cur;
   const unpriced = useMemo(() => (cur && e.measure === "cost" && e.kind !== "number" ? unpricedModels(cur, p.price) : []), [e.measure, e.kind, cur, p.price]);
   const title = e.title ?? (e.kind === "number" ? MEASURE_LABEL[e.measure] : spec.title);
-  const noHistory = e.kind !== "limits" && !p.snap.settings.folders?.some((f) => f.enabled);
+  const { folders } = p.snap.settings, noHistory = e.kind !== "limits" && !folders?.some((f) => f.enabled);
   // Every cost is priced with one current list, so a widget that shows cost names that list's date first, where a clamped line still shows it.
   const costShown = e.kind === "kpis" || e.kind === "burn" || e.kind === "costmix" || e.kind === "table" || (spec.measures.includes("cost") && e.measure === "cost");
   const priceDate = !costShown ? "" : /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])/.test(p.snap.prices.fetchedAt) ? `${fmtDate(p.snap.prices.fetchedAt)} prices. ` : "Undated prices. ";
@@ -298,7 +298,7 @@ export function Widget({ e, p, pick, first, last, onChange, onMove, onRemove, on
         <button className="ib x" title="Remove" aria-label={`Remove ${title}`} onClick={onRemove}>{Icon.close}</button>
       </header>
       {(!p.focus || priceDate) && <p className="elabout">{priceDate}{!p.focus && aboutOf(e, range)}</p>}
-      <div className="elbody">{noHistory ? <div className="cempty">No history read yet. Add a folder in Settings.</div> : e.kind === "limits" ? <LimitsBody p={p} tool={e.tool} />
+      <div className="elbody">{noHistory ? <div className="cempty">{folders?.length ? "Every history folder is unticked. Tick one in Settings, Data." : "No usage yet. Use a coding tool and it shows here by itself. Is its history elsewhere? Add that folder in Settings, Data."}</div> : e.kind === "limits" ? <LimitsBody p={p} tool={e.tool} />
         : e.kind === "heartbeat" ? <Heartbeat records={p.records} now={p.now} name={p.name} color={p.color} hideNames={e.hideNames} />
         : <Chart e={e} p={p} pick={pick} scope={scope} range={range} sel={sel!} />}</div>
       {!noHistory && unpriced.length > 0 && <UnpricedNote models={unpriced} name={p.name} hide={e.hideNames} />}
@@ -343,7 +343,7 @@ function LimitsBody({ p, tool }: { p: DashProps; tool: LimitToolId | null }) {
   const lines = limitLines(p.snap, tool ?? undefined);
   const off = (p.snap.settings.hiddenLimits ?? []).some((k) => k.endsWith("/*") && (!tool || sourceTool(k.slice(0, -2) as LimitSourceId) === tool));
   if (!lines.length && (off || limitLines(p.snap, tool ?? undefined, []).length)) return <div className="cempty">Every row here is turned off in Settings, Limits.</div>;
-  if (!lines.length) return <div className="cempty">{tool ? TOOL_NAMES[tool] : "No tool with plan limits"} is not on this computer yet. The Limits page has the install links.</div>;
+  if (!lines.length) return <div className="cempty">{tool ? `${TOOL_NAMES[tool]} is not` : "No tool with plan limits is"} on this computer yet. The Limits page has the install links.</div>;
   return <div className="wlimits">{lines.map((l) => <ToolLimits key={l.source} snap={p.snap} id={l.tool} source={l.source} account={l.account} now={p.now} compact />)}</div>;
 }
 
