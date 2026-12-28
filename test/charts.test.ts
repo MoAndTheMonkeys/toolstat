@@ -20,6 +20,28 @@ const html = (e: ReactElement) => renderToStaticMarkup(e).replaceAll("&lt;", "<"
 const labels = (h: string, cls: string) => [...h.matchAll(new RegExp(`<text class="${cls}\\b.*?</text>`, "g"))].map((m) => m[0].replace(/<title>.*?<\/title>/, "").replace(/<\/?t[^>]*>/g, ""));
 const flowOf = (recs: UsageRecord[], m: "total" | "cost" = "total") => html(createElement(FlowChart, { of: (limit: number) => flow(recs, m, price, limit), m, look }));
 
+describe("a cost flow with models that have no price", () => {
+  const priced = ["a", "b", "c", "d"].map((m, i) => rec(m, `/p${i}`, 1e6 * (i + 1)));
+  const nodes = (h: string) => [...h.matchAll(/<rect(?: class="node")? x="([\d.]+)" y="([\d.]+)" width="10" height="([\d.]+)"/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]), h: Number(m[3]) }));
+  it.each([[1, 700, 250], [6, 700, 250], [20, 700, 250], [60, 700, 250], [60, 500, 110], [60, 380, 70]])("%i of them in a %i x %i chart: every block stays inside, and the priced ones keep their size", (n, w, h) => {
+    box.w = w; box.h = h;
+    const recs = [...priced, ...Array.from({ length: n }, (_, i) => rec(`unpriced${i}`, "/p0", 1000))], out = flowOf(recs, "cost"), right = nodes(out).filter((x) => x.x > w / 2);
+    expect(Math.max(...nodes(out).map((x) => x.y + x.h))).toBeLessThanOrEqual(h);
+    expect(right.reduce((a, x) => a + x.h, 0), "the blocks, not the gaps, fill the chart").toBeGreaterThan(h / 3);
+    const f = flow(recs, "cost", price, 6);
+    expect([f.right, f.links].map((x) => (x as { unpriced: number }[]).reduce((a, y) => a + y.unpriced, 0))).toEqual([n, n]);
+  });
+  it.each([[700, 250], [500, 110], [380, 70]])("with nothing priced at all, every block stays inside a %i x %i chart", (w, h) => {
+    box.w = w; box.h = h;
+    const out = nodes(flowOf(Array.from({ length: 60 }, (_, i) => rec(`unpriced${i}`, `/p${i}`, 1000)), "cost"));
+    expect(out.length).toBeGreaterThan(4);
+    expect(Math.max(...out.map((x) => x.y + x.h))).toBeLessThanOrEqual(h);
+  });
+  it("names each of a few", () => {
+    expect(flow([...priced, rec("unpriced1", "/p0", 5), rec("unpriced2", "/p0", 5)], "cost", price, 3).right.map((x) => x.key)).toEqual(["d", "c", "b", "__other", "unpriced1", "unpriced2"]);
+  });
+});
+
 describe("small shares", () => {
   const recs = [rec("big", "/a", 1e6), rec("small", "/b", 3000), rec("speck", "/c", 100)];
   it("a project and a model that were used never show 0%, and one that is not alone never shows 100%", () => {

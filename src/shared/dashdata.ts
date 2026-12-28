@@ -194,13 +194,13 @@ export function heat(recs: UsageRecord[], m: ElementMeasure, price: Price, g: Gr
 }
 
 /**
- * Wholly unpriced keys rank last, so a limit folds them into OTHER, where a cost chart could not name them.
- * shortcut: every wholly unpriced model gets its own node; cap them if a history ever holds many.
+ * Wholly unpriced keys rank last, so a limit folds them into OTHER, where a cost chart could not name them. The
+ * `most` with the most responses keep a node of their own; more would leave the priced ones no room.
  */
-function unfoldUnpriced(r: { keys: string[]; cells: Map<string, Cell> }) {
-  const other = r.cells.get(OTHER);
+function unfoldUnpriced(r: { keys: string[]; cells: Map<string, Cell> }, most: number) {
+  const other = r.cells.get(OTHER), whole = (k: string) => k !== OTHER && cellValue(r.cells.get(k)!) === null, count = (k: string) => r.cells.get(k)!.unknown;
   if (!other) return r;
-  const out = [...r.cells.keys()].filter((k) => k !== OTHER && !r.keys.includes(k) && cellValue(r.cells.get(k)!) === null).sort();
+  const out = [...r.cells.keys()].filter((k) => whole(k) && !r.keys.includes(k)).sort((a, b) => count(b) - count(a) || (a < b ? -1 : 1)).slice(0, Math.max(0, most - r.keys.filter(whole).length));
   for (const k of out) other.unknown -= r.cells.get(k)!.unknown;
   return { keys: [...r.keys, ...out], cells: r.cells };
 }
@@ -210,7 +210,7 @@ export interface FlowNode { key: string; value: number; unpriced: number }
 export interface Flow { left: FlowNode[]; right: FlowNode[]; links: { from: string; to: string; value: number; unpriced: number }[]; total: number; unpriced: number }
 /** Project to model, with the smaller ones folded into OTHER on each side. The priced total is conserved. */
 export function flow(recs: UsageRecord[], m: ElementMeasure, price: Price, limit = 6): Flow {
-  const lp = rank(recs, "project", m, price, limit), rm = unfoldUnpriced(rank(recs, "model", m, price, limit));
+  const lp = rank(recs, "project", m, price, limit), rm = unfoldUnpriced(rank(recs, "model", m, price, limit), Math.ceil(limit / 2));
   const L = new Set(lp.keys), R = new Set(rm.keys);
   const links = new Map<string, Cell>();
   for (const r of recs) {
