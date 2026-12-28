@@ -81,10 +81,11 @@ it("warns when Muse's last reading had no window still running, even one whose r
   expect(html).toMatch(/class="lwarn" title="Muse shared no limit reading with this check\./);
 });
 
-it('says why Claude Code has no plan limits without claiming an API key bill', () => {
+it('does not rule out a saved Claude plan when the current connection reports no limits', () => {
   const text = said(card('claude', null, reading('claude', normalizeClaudeUsage({ rate_limits_available: false, rate_limits: {} }, false), 0)));
   expect(text).not.toMatch(/billed by usage|Signed in with an API key/);
-  expect(text).toMatch(/no Claude plan sign-in/);
+  expect(text).not.toMatch(/no Claude plan sign-in|signed out/i);
+  expect(text).toMatch(/hub.*API.*plan.*Retry/i);
 });
 
 it('Heartbeat with no response says it covers this computer only', () => {

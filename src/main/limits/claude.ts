@@ -118,14 +118,14 @@ export const accountHash = (account: { email?: unknown; organization?: unknown }
 
 /**
  * Map a `get_usage` reply. `rate_limits_available: false` means the CLI has no plan reading: for a
- * subscriber that is a failed reading (offline), otherwise Claude Code has no plan sign-in.
+ * subscriber that is a failed reading (offline). A hub or API token can mask a saved plan sign-in.
  */
 export function normalizeClaudeUsage(reply: any, subscriber: boolean): LimitState {
   if (!reply || typeof reply !== "object") return { kind: "unrecognised", detail: "Claude Code answered the usage request with an unexpected shape." };
   if (reply.rate_limits_available === false) {
     return subscriber
       ? { kind: "error", detail: "Claude Code couldn't fetch your plan limits this time (offline, or its usage service didn't answer)." }
-      : { kind: "no-limits", detail: "Claude Code here has no Claude plan sign-in (it uses an API key or a token), so it reports no plan limits." };
+      : { kind: "no-limits", detail: "Claude Code isn't reporting plan limits. A hub or API token can hide them. To check your plan, switch Claude Code to your plan sign-in and press Retry." };
   }
   return normalizeClaudeReport({ rate_limits: reply.rate_limits }, subscriber);
 }
