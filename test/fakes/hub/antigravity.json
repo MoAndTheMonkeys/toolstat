@@ -1,0 +1,19 @@
+{
+ "status_code": 200,
+ "body": {
+  "groups": [
+   {
+    "displayName": "Gemini Models",
+    "buckets": [
+     {
+      "bucketId": "gemini-weekly",
+      "displayName": "Weekly Limit Remaining",
+      "window": "weekly",
+      "resetTime": "2026-11-13T12:00:00Z",
+      "remainingFraction": 1
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,26 @@
+#!/usr/bin/env node
+// Stand-in for `kimi web --no-open --port N`: prints its banner and answers GET /api/v1/oauth/usage.
+// FAKE_MODE: "rows", "split" (the banner written in pieces mid-token), "signed-out" (401), "not-ok" (data.kind other than ok),
+// "exit" (quits before the banner).
+const fs = require("fs");
+const http = require("http");
+const mode = process.env.FAKE_MODE || "rows";
+const log = (s) => process.env.FAKE_LOG && fs.appendFileSync(process.env.FAKE_LOG, s + "\n");
+const args = process.argv.slice(2);
+log("ARGS " + JSON.stringify(args));
+if (mode === "exit") process.exit(4);
+const port = Number(args[args.indexOf("--port") + 1]);
+const token = "faketoken0123456789abcdef";
+const usage = { code: 0, msg: "success", data: { kind: "ok", quota: { usages: { limit5h: { usedRatio: 0.1234, resetAt: "2026-10-26T17:00:00Z" }, limit7d: { usedRatio: 0.5, resetAt: "2026-10-31T10:00:00Z" } }, extraUsage: null } } };
+http.createServer((req, res) => {
+  log("REQ " + req.method + " " + req.url + " " + (req.headers.authorization === `Bearer ${token}` ? "auth-ok" : "auth-bad"));
+  if (mode === "signed-out") { res.writeHead(401); return res.end("{}"); }
+  res.writeHead(200, { "content-type": "application/json" });
+  res.end(JSON.stringify(mode === "not-ok" ? { code: 0, data: { kind: "no_subscription" } } : usage));
+}).listen(port, "127.0.0.1", () => {
+  const banner = `  Kimi server ready  2.3.2\n  Local:    http://127.0.0.1:${port}/#token=${token}\n  Token:    ${token}\n`;
+  if (mode !== "split") return process.stdout.write(banner);
+  const cut = banner.indexOf("#token=") + 12;
+  process.stdout.write(banner.slice(0, cut));
+  setTimeout(() => process.stdout.write(banner.slice(cut)), 300);
+});

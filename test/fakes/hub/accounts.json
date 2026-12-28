@@ -1,0 +1,121 @@
+{
+ "files": [
+  {
+   "provider": "antigravity",
+   "type": "antigravity",
+   "auth_index": "ag-1",
+   "id": "antigravity-ada@example.com.json",
+   "label": "ada@example.com",
+   "status": "active",
+   "disabled": false,
+   "unavailable": false,
+   "quota": {},
+   "cooldowns": [],
+   "updated_at": "2026-11-06T08:00:00Z",
+   "account": "ada@example.com",
+   "email": "ada@example.com",
+   "project_id": "made-up-project"
+  },
+  {
+   "provider": "claude",
+   "type": "claude",
+   "auth_index": "claude-1",
+   "id": "claude-ben@example.com.json",
+   "label": "ben@example.com",
+   "status": "active",
+   "disabled": false,
+   "unavailable": false,
+   "quota": {},
+   "cooldowns": [],
+   "updated_at": "2026-11-06T08:00:00Z",
+   "account": "ben@example.com",
+   "email": "ben@example.com",
+   "priority": 1
+  },
+  {
+   "provider": "claude",
+   "type": "claude",
+   "auth_index": "claude-2",
+   "id": "claude-ada@example.com.json",
+   "label": "ada@example.com",
+   "status": "active",
+   "disabled": false,
+   "unavailable": false,
+   "quota": {},
+   "cooldowns": [],
+   "updated_at": "2026-11-06T08:00:00Z",
+   "account": "ada@example.com",
+   "email": "ada@example.com"
+  },
+  {
+   "provider": "codex",
+   "type": "codex",
+   "auth_index": "codex-1",
+   "id": "codex-ada@example.com.json",
+   "label": "ada@example.com",
+   "status": "active",
+   "disabled": false,
+   "unavailable": false,
+   "quota": {},
+   "cooldowns": [],
+   "updated_at": "2026-11-06T08:00:00Z",
+   "account": "ada@example.com",
+   "email": "ada@example.com",
+   "id_token": {
+    "chatgpt_account_id": "made-up-account",
+    "plan_type": "prolite"
+   }
+  },
+  {
+   "provider": "kimi",
+   "type": "kimi",
+   "auth_index": "kimi-1",
+   "id": "kimi.json",
+   "label": "My Kimi plan",
+   "status": "active",
+   "disabled": false,
+   "unavailable": false,
+   "quota": {},
+   "cooldowns": [],
+   "updated_at": "2026-11-06T08:00:00Z"
+  },
+  {
+   "provider": "meta",
+   "type": "meta",
+   "auth_index": "meta-1",
+   "id": "meta-ben@example.com.json",
+   "label": "ben@example.com",
+   "status": "error",
+   "disabled": false,
+   "unavailable": true,
+   "quota": {},
+   "cooldowns": [
+    {
+     "scope": "credential",
+     "reason": "credential_quota",
+     "retry_at": "2026-11-09T00:00:00Z",
+     "remaining_seconds": 200000
+    }
+   ],
+   "updated_at": "2026-11-06T08:00:00Z",
+   "account": "ben@example.com",
+   "email": "ben@example.com"
+  },
+  {
+   "provider": "xai",
+   "type": "xai",
+   "auth_index": "xai-1",
+   "id": "xai-cleo@example.com.json",
+   "label": "cleo@example.com",
+   "status": "active",
+   "disabled": false,
+   "unavailable": false,
+   "quota": {},
+   "cooldowns": [],
+   "updated_at": "2026-11-06T08:00:00Z",
+   "account": "cleo@example.com",
+   "email": "cleo@example.com"
+  }
+ ],
+ "observed_at": "2026-11-06T12:00:00Z"
+}

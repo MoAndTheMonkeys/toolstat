@@ -1,0 +1,20 @@
+// Electron stood in for, so a test can start the main process itself: vi.mock("electron", async () => (await import("./electron")).electron).
+type Handler = (e: unknown, ...a: unknown[]) => unknown;
+const handlers = new Map<string, Handler>(), appEvents = new Map<string, (e: { preventDefault(): void }) => void>();
+/** Electron's folders by name; a test sets `appData` before it imports the main process. */
+export const paths = new Map<string, string>();
+/** Each change the app asked of the computer's startup list. */
+export const loginItems: unknown[] = [];
+let quit: () => void = () => {};
+
+/** What the page would ask over `channel`. */
+export const ask = <T>(channel: string, ...a: unknown[]) => handlers.get(channel)!({}, ...a) as Promise<T>;
+export const quitApp = () => new Promise<void>((done) => { quit = done; appEvents.get("before-quit")!({ preventDefault() {} }); });
+
+const on = () => {};
+class BrowserWindow { webContents = { send: on, on, once: on, setWindowOpenHandler: on }; on = on; loadFile = async () => {}; loadURL = async () => {}; isDestroyed = () => false; isFullScreen = () => false; isFocused = () => false; isMinimized = () => false; }
+export const electron = {
+  BrowserWindow, app: { setName: on, setPath: (n: string, p: string) => paths.set(n, p), getPath: (n: string) => paths.get(n), requestSingleInstanceLock: () => true, getVersion: () => "0", isPackaged: false, isReady: () => true, whenReady: () => Promise.resolve(), setLoginItemSettings: (s: unknown) => loginItems.push(s), quit: () => quit(), on: (e: string, f: never) => appEvents.set(e, f) },
+  ipcMain: { handle: (c: string, f: Handler) => handlers.set(c, f), on }, crashReporter: { start: on }, Menu: { setApplicationMenu: on, buildFromTemplate: on }, nativeTheme: { shouldUseDarkColors: true, on }, powerMonitor: { on },
+  safeStorage: { isEncryptionAvailable: () => false, isAsyncEncryptionAvailable: async () => false, getSelectedStorageBackend: () => "basic_text" }, screen: { getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1000, height: 1000 } }) }, dialog: {}, clipboard: {}, shell: {},
+};

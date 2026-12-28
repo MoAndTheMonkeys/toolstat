@@ -1,0 +1,15 @@
+{
+ "status_code": 200,
+ "body": {
+  "usages": {
+   "limit_5h": {
+    "used_ratio": 0,
+    "reset_time": "2026-11-06T18:00:00Z"
+   },
+   "limit_7d": {
+    "used_ratio": 0.7525,
+    "reset_time": "2026-11-08T12:00:00Z"
+   }
+  }
+ }
+}

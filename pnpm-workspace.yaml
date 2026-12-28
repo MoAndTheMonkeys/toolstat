@@ -1,0 +1,7 @@
+allowBuilds:
+  electron: true
+  esbuild: true
+  electron-winstaller: false
+# electron-builder puts six old Linux libraries, some LGPL, into every AppImage. Toolstat uses none of them.
+patchedDependencies:
+  app-builder-lib: patches/app-builder-lib.patch

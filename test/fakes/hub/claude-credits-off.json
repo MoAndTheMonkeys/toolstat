@@ -1,0 +1,56 @@
+{
+ "status_code": 200,
+ "body": {
+  "five_hour": null,
+  "seven_day": {
+   "utilization": 75,
+   "resets_at": "2026-11-10T12:00:00.123456+00:00",
+   "limit_dollars": null,
+   "used_dollars": null
+  },
+  "seven_day_opus": null,
+  "extra_usage": {
+   "is_enabled": false,
+   "monthly_limit": null,
+   "used_credits": 0,
+   "utilization": null,
+   "currency": "USD",
+   "decimal_places": 2,
+   "disabled_reason": "out_of_credits",
+   "credits_ever_enabled": true
+  },
+  "limits": [
+   {
+    "kind": "weekly_all",
+    "group": "weekly",
+    "percent": 75,
+    "resets_at": "2026-11-10T12:00:00.123456+00:00",
+    "scope": null
+   },
+   {
+    "kind": "weekly_scoped",
+    "group": "weekly",
+    "percent": 90,
+    "resets_at": "2026-11-10T12:00:00.123456+00:00",
+    "scope": {
+     "model": {
+      "id": null,
+      "display_name": "Fable"
+     },
+     "surface": null
+    }
+   }
+  ],
+  "spend": {
+   "used": {
+    "amount_minor": 0,
+    "currency": "USD",
+    "exponent": 2
+   },
+   "limit": null,
+   "percent": 0,
+   "enabled": false,
+   "disabled_reason": "out_of_credits"
+  }
+ }
+}

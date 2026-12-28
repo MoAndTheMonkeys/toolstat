@@ -1,0 +1,16 @@
+#!/usr/bin/env node
+// Stand-in for codex that starts a grandchild, as the npm shim starts the real binary. Every process of the tree has
+// this file's path on its command line, so a process list filtered on it finds them all. FAKE_LOG gets their PIDs.
+// FAKE_MODE=outlive: the grandchild ignores SIGTERM and, on Windows, leaves the job that ends it with the tool.
+// FAKE_MODE=hang: the same, and the tool never answers.
+const mode = process.env.FAKE_MODE;
+const outlive = mode === "outlive" || mode === "hang";
+if (process.argv[2] === "--grandchild") {
+  if (outlive) process.on("SIGTERM", () => {});
+  setInterval(() => {}, 1000);
+} else {
+  const g = require("child_process").spawn(process.execPath, [__filename, "--grandchild"], { stdio: "ignore", windowsHide: true, detached: outlive && process.platform === "win32" });
+  if (process.env.FAKE_LOG) require("fs").appendFileSync(process.env.FAKE_LOG, `PID ${process.pid} GRANDCHILD ${g.pid}\n`);
+  if (mode === "hang") process.stdin.on("end", () => process.exit(0)).resume();
+  else require("./codex");
+}

@@ -1,0 +1,16 @@
+node_modules/
+.pnpm-store/
+dist/
+out/
+coverage/
+*.log
+.env
+.env.*
+.claude/settings.local.json
+.DS_Store
+
+# Runs of the app under test: their data folders and screenshots show real usage and stay on this computer.
+/.verify/
+
+# Private word list for scripts/check-public.mjs.
+/internal/

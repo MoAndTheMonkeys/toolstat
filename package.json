@@ -1,0 +1,38 @@
+{
+  "name": "toolstat",
+  "productName": "Toolstat",
+  "version": "0.6.1",
+  "description": "Limits, cost and tokens of your AI coding tools, read on your own computer.",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "author": "Mo Hilaly",
+  "homepage": "https://github.com/MoAndTheMonkeys/toolstat",
+  "main": "out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "dist": "electron-vite build && electron-builder --linux deb AppImage --publish never",
+    "dist:win": "electron-vite build && electron-builder --win nsis --x64 --publish never",
+    "dist:mac": "electron-vite build && electron-builder --mac --publish never && rm -rf dist/mac-universal*",
+    "prices:bundle": "node scripts/bundle-prices.mjs",
+    "verify:history": "vitest run --config test/formal/vitest.config.mts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "6.1.2",
+    "electron": "44.9.0",
+    "electron-builder": "26.15.3",
+    "electron-vite": "6.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-grid-layout": "2.3.0",
+    "typescript": "7.0.2",
+    "vite": "8.3.4",
+    "vitest": "5.0.5"
+  },
+  "desktopName": "toolstat.desktop"
+}

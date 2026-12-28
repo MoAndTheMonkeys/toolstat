@@ -1,0 +1,76 @@
+appId: io.github.moandthemonkeys.toolstat
+productName: Toolstat
+copyright: Copyright 2026 Mo Hilaly
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/**
+  - package.json
+asarUnpack: []
+afterExtract: scripts/release/keep-electron-licences.mjs
+extraResources:
+  - from: resources/prices-bundled.json
+    to: prices-bundled.json
+  - from: build/icon.png
+    to: icon.png
+  - from: LICENSE
+    to: licences/LICENSE.txt
+  - from: THIRD-PARTY-NOTICES.md
+    to: licences/THIRD-PARTY-NOTICES.md
+  - from: build/licences
+    to: licences
+  - from: out/renderer/licenses.md
+    to: licences/packages.md
+linux:
+  target: [deb, AppImage]
+  category: Development
+  icon: build/icon.png
+  executableName: toolstat
+  syncDesktopName: true
+  synopsis: Coding-tool usage on this computer
+  description: Limits, cost and tokens of your AI coding tools, read on your own computer.
+  maintainer: Mo Hilaly <MoAndTheMonkeys@users.noreply.github.com>
+  desktop:
+    entry:
+      Name: Toolstat
+      Comment: Coding-tool usage on this computer
+      StartupWMClass: Toolstat
+win:
+  target: [nsis]
+  icon: build/icon.png
+  # Unsigned, so Windows SmartScreen warns before the first install.
+mac:
+  # One universal build (Apple silicon and Intel in one app); the zip is what the app updates itself from.
+  target:
+    - target: dmg
+      arch: [universal]
+    - target: zip
+      arch: [universal]
+  artifactName: Toolstat-${version}-${arch}.${ext}
+  icon: build/icon.png
+  category: public.app-category.developer-tools
+  # Ad-hoc signed only (no Apple Developer ID, not notarized): macOS asks once before the first open.
+  identity: "-"
+  # Hardened runtime needs a real Developer ID; with ad-hoc signing it can stop the app from launching.
+  hardenedRuntime: false
+nsis:
+  # The identity Windows knows this app by since it was called Usageboard: with another, an update installs a second copy.
+  guid: dd2fcf77-273e-5e2a-a408-779d222ff0fc
+  artifactName: Toolstat-Setup-${version}-${arch}.${ext}
+  oneClick: true
+  perMachine: false
+  # elevate.exe is for electron-updater, which Toolstat does not use: an install for one person asks for no rights.
+  packElevateHelper: false
+  createStartMenuShortcut: true
+  shortcutName: Toolstat
+deb:
+  packageCategory: devel
+  # electron-builder's own list, plus the sound library it leaves out: without it the app cannot start on a bare install.
+  depends: [libgtk-3-0, libnotify4, libnss3, libxss1, libxtst6, xdg-utils, libatspi2.0-0, libuuid1, libsecret-1-0, libasound2t64 | libasound2]
+  priority: optional
+appImage:
+  artifactName: Toolstat-${version}-${arch}.AppImage
+publish: null
+toolsets:
+  appimage: "1.0.3"

@@ -1,0 +1,24 @@
+#!/usr/bin/env node
+// Stand-in for `grok agent --no-leader stdio` (ACP, JSON-RPC 2.0 lines). FAKE_MODE: "rows", "signed-out", "error".
+const fs = require("fs");
+const mode = process.env.FAKE_MODE || "rows";
+const log = (s) => process.env.FAKE_LOG && fs.appendFileSync(process.env.FAKE_LOG, s + "\n");
+log("ARGS " + JSON.stringify(process.argv.slice(2)));
+log("NOUPDATE " + (process.env.GROK_DISABLE_AUTOUPDATER ?? ""));
+const out = (o) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...o }) + "\n");
+let buf = "";
+process.stdin.on("data", (d) => {
+  buf += d;
+  let i;
+  while ((i = buf.indexOf("\n")) >= 0) {
+    const m = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1);
+    log("METHOD " + m.method);
+    if (m.method === "initialize") { out({ id: m.id, result: { protocolVersion: 1, _meta: { agentVersion: "1.0.70" } } }); out({ method: "_x.ai/mcp/servers_updated", params: {} }); }
+    else if (m.method === "_x.ai/auth/check_subscription") out({ id: m.id, result: { authenticated: mode !== "signed-out", meta: { subscription_tier: "SuperGrok" } } });
+    else if (m.method === "_x.ai/billing") {
+      if (mode === "error") out({ id: m.id, error: { code: -32000, message: "billing unavailable" } });
+      else out({ id: m.id, result: { config: { creditUsagePercent: 70, currentPeriod: { type: "USAGE_PERIOD_TYPE_WEEKLY", start: "2026-10-20T18:00:00.123456+00:00", end: "2026-10-27T18:00:00.123456+00:00" }, onDemandCap: { val: 0 }, onDemandUsed: { val: 0 }, prepaidBalance: { val: 0 } }, subscription_tier: "SuperGrok" } });
+    }
+  }
+});
+process.stdin.on("end", () => process.exit(0));

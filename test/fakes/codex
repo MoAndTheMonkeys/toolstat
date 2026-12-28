@@ -1,0 +1,29 @@
+#!/usr/bin/env node
+// Stand-in for `codex app-server`. FAKE_MODE picks the behaviour; FAKE_LOG records methods received.
+const fs = require("fs");
+const mode = process.env.FAKE_MODE || "rows";
+const log = (s) => process.env.FAKE_LOG && fs.appendFileSync(process.env.FAKE_LOG, s + "\n");
+log("ARGS " + JSON.stringify(process.argv.slice(2)));
+// Ends before answering: a non-zero status, or killed by a signal.
+if (mode === "exit3") process.exit(3);
+if (mode === "signal") process.kill(process.pid, "SIGTERM");
+const out = (o) => process.stdout.write(JSON.stringify(o) + "\n");
+let buf = "";
+process.stdin.on("data", (d) => {
+  buf += d;
+  let i;
+  while ((i = buf.indexOf("\n")) >= 0) {
+    const line = buf.slice(0, i); buf = buf.slice(i + 1);
+    const m = JSON.parse(line);
+    log("METHOD " + m.method);
+    if (m.id == null) continue;
+    if (m.method === "initialize") out({ id: m.id, result: { userAgent: "codex_cli_rs/0.163.0 (Ubuntu)", codexHome: "/x", platformFamily: "unix" } });
+    else if (m.method === "account/read") out({ id: m.id, result: mode === "signed-out" ? { account: null, requiresOpenaiAuth: true } : mode === "api-key" ? { account: { type: "apiKey" }, requiresOpenaiAuth: true } : { account: { type: "chatgpt", email: "x@y.z", planType: "pro" }, requiresOpenaiAuth: true } });
+    else if (m.method === "account/rateLimits/read") {
+      if (mode === "error") out({ id: m.id, error: { code: -32000, message: "upstream unavailable" } });
+      else out({ id: m.id, result: { rateLimits: { limitId: "codex", primary: { usedPercent: 50, windowDurationMins: 10080, resetsAt: 1793000000 }, secondary: null, planType: "prolite" },
+        rateLimitsByLimitId: { codex: { limitId: "codex", limitName: null, primary: { usedPercent: 50, windowDurationMins: 10080, resetsAt: 1793000000 }, secondary: null, planType: "prolite" } } } });
+    }
+  }
+});
+process.stdin.on("end", () => process.exit(0));

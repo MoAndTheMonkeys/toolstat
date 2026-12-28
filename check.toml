@@ -1,0 +1,43 @@
+# This project's check: `python check.py`. How steps, bans and debt work: the top of check.py.
+# No ESLint: typescript-eslint needs the compiler API that TypeScript 7 does not ship, so tsc's own unused checks stand in.
+
+[[step]]
+name = "public"
+run = "node scripts/check-public.mjs"
+
+[[step]]
+name = "types"
+run = "pnpm run typecheck"
+
+[[step]]
+name = "tests"
+run = "pnpm run test"
+
+[[step]]
+name = "history"
+run = "pnpm run verify:history"
+slow = true
+
+[[step]]
+name = "build"
+run = "pnpm run build"
+slow = true
+
+[[ban]]
+name = "box-path"
+pattern = '(?i)\b[a-z]:[\\/]+(dev|users)[\\/]|/home/\w+/|/Users/\w+/'
+files = ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs"]
+exclude = ["test/**"] # made-up paths stand in for a person's folders there; scripts/check-public.mjs keeps real ones out
+why = "A literal path works on one computer only. Keep it in a config file, or take it from an argument, an environment variable or os.homedir()."
+
+[[ban]]
+name = "silenced"
+pattern = '@ts-ignore|@ts-nocheck|@ts-expect-error'
+files = ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs"]
+why = "Fix what the tool reports. When a compiler rule is wrong for this project, change it in tsconfig.json in its own commit and say why."
+
+[[ban]]
+name = "focused-test"
+pattern = '\b(it|test|describe)\.only\('
+files = ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs"]
+why = "A focused test hides the rest of the suite. Remove .only."

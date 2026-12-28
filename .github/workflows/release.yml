@@ -1,0 +1,151 @@
+# Builds the installers on GitHub's own machines, each on its own system.
+#   - a tag v<version>, the version in package.json: also a draft release with the installers, the source of their LGPL
+#     parts, SHA256SUMS.txt and the notes from CHANGELOG.md. scripts/release/sign.mjs then signs it, and the owner publishes it.
+#   - started by hand: the same builds, kept as this run's artifacts only.
+# Read-only but for the last job, which only passes on what the others made. No checkout keeps the token.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, script: "dist:win", files: "dist/Toolstat-Setup-*-x64.exe" }
+          - { os: macos-latest, script: "dist:mac", files: "dist/Toolstat-*-universal.dmg\ndist/Toolstat-*-universal.zip" }
+          - { os: ubuntu-latest, script: "dist", files: "dist/toolstat_*_amd64.deb\ndist/Toolstat-*-x86_64.AppImage" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.15.0
+      # No package cache: a release is built from the lockfile alone.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.18.0
+      - run: pnpm install --frozen-lockfile
+      - name: The tag names this version, with its notes, and nothing private is in it
+        shell: bash
+        run: |
+          VERSION=$(node -p 'require("./package.json").version')
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "v$VERSION" ]]; then echo "::error::the tag $GITHUB_REF_NAME is not v$VERSION"; exit 1; fi
+          node scripts/release/notes.mjs "$VERSION"
+          node scripts/check-public.mjs
+      - run: pnpm test
+      - run: pnpm run ${{ matrix.script }}
+      - name: First run of the package on a bare Debian
+        if: runner.os == 'Linux'
+        run: scripts/verify/clean-linux.sh dist/toolstat_*_amd64.deb
+      - name: The AppImage brings no library the credits don't name (patches/app-builder-lib.patch)
+        if: runner.os == 'Linux'
+        run: |
+          (cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE"/dist/Toolstat-*-x86_64.AppImage --appimage-extract >/dev/null)
+          test -x "$RUNNER_TEMP/squashfs-root/toolstat" && test ! -e "$RUNNER_TEMP/squashfs-root/usr/lib"
+      - name: The Windows installer installs, and the app opens to its first screen
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Start-Process -Wait (Get-Item dist/Toolstat-Setup-*-x64.exe) -ArgumentList '/S'
+          node .claude/skills/verify-toolstat/drive.mjs launch --run release --app installed
+          node .claude/skills/verify-toolstat/drive.mjs stop --run release
+      - name: The Mac app opens to its first screen
+        if: runner.os == 'macOS'
+        run: |
+          mkdir app && ditto -x -k dist/Toolstat-*-universal.zip app
+          codesign --verify --deep app/Toolstat.app
+          node .claude/skills/verify-toolstat/drive.mjs launch --run release --app app/Toolstat.app/Contents/MacOS/Toolstat
+          node .claude/skills/verify-toolstat/drive.mjs stop --run release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-${{ matrix.os }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+
+  sources:
+    name: Source of the LGPL parts
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.18.0
+      - run: node scripts/release/sources.mjs pack out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-sources
+          path: out/*
+          if-no-files-found: error
+
+  sums:
+    name: Checksums
+    needs: [build, sources]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.18.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: build-*
+          path: out
+          merge-multiple: true
+      - run: |
+          VERSION=$(node -p 'require("./package.json").version')
+          node scripts/release/notes.mjs "$VERSION" > notes.md
+          node scripts/release/sources.mjs check out
+          cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: out/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notes
+          path: notes.md
+
+  draft:
+    name: Draft release
+    needs: sums
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: out
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notes
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          (cd out && sha256sum --check --strict SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Toolstat ${GITHUB_REF_NAME#v}" --notes-file notes.md out/*

@@ -1,0 +1,1964 @@
+{
+ "fetchedAt": "2026-10-27",
+ "pick": 2,
+ "source": "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json",
+ "models": {
+  "claude-haiku-4-5-20251001": {
+   "input": 0.000001,
+   "output": 0.000005,
+   "cacheRead": 1e-7,
+   "cacheWrite": 0.00000125,
+   "cacheWrite1h": 0.000002
+  },
+  "claude-haiku-4-5": {
+   "input": 0.000001,
+   "output": 0.000005,
+   "cacheRead": 1e-7,
+   "cacheWrite": 0.00000125,
+   "cacheWrite1h": 0.000002
+  },
+  "claude-sonnet-4-5": {
+   "input": 0.000003,
+   "output": 0.000015,
+   "cacheRead": 3e-7,
+   "cacheWrite": 0.00000375,
+   "cacheWrite1h": 0.000006
+  },
+  "claude-sonnet-4-5-20250929": {
+   "input": 0.000003,
+   "output": 0.000015,
+   "cacheRead": 3e-7,
+   "cacheWrite": 0.00000375,
+   "cacheWrite1h": 0.000006
+  },
+  "claude-sonnet-5": {
+   "input": 0.000002,
+   "output": 0.00001,
+   "cacheRead": 2e-7,
+   "cacheWrite": 0.0000025,
+   "cacheWrite1h": 0.000004
+  },
+  "claude-sonnet-5-5": {
+   "input": 0.000002,
+   "output": 0.00001,
+   "cacheRead": 1e-7,
+   "cacheWrite": 0.0000025,
+   "cacheWrite1h": 0.000004
+  },
+  "claude-sonnet-4-6": {
+   "input": 0.000003,
+   "output": 0.000015,
+   "cacheRead": 3e-7,
+   "cacheWrite": 0.00000375,
+   "cacheWrite1h": 0.000006
+  },
+  "claude-opus-4-5-20251101": {
+   "input": 0.000005,
+   "output": 0.000025,
+   "cacheRead": 5e-7,
+   "cacheWrite": 0.00000625,
+   "cacheWrite1h": 0.00001
+  },
+  "claude-opus-4-5": {
+   "input": 0.000005,
+   "output": 0.000025,
+   "cacheRead": 5e-7,
+   "cacheWrite": 0.00000625,
+   "cacheWrite1h": 0.00001
+  },
+  "claude-opus-4-6": {
+   "input": 0.000005,
+   "output": 0.000025,
+   "cacheRead": 5e-7,
+   "cacheWrite": 0.00000625,
+   "cacheWrite1h": 0.00001
+  },
+  "claude-opus-4-6-20260205": {
+   "input": 0.000005,
+   "output": 0.000025,
+   "cacheRead": 5e-7,
+   "cacheWrite": 0.00000625,
+   "cacheWrite1h": 0.00001
+  },
+  "claude-opus-4-7": {
+   "input": 0.000005,
+   "output": 0.000025,
+   "cacheRead": 5e-7,
+   "cacheWrite": 0.00000625,
+   "cacheWrite1h": 0.00001
+  },
+  "claude-opus-4-7-20260416": {
+   "input": 0.000005,
+   "output": 0.000025,
+   "cacheRead": 5e-7,
+   "cacheWrite": 0.00000625,
+   "cacheWrite1h": 0.00001
+  },
+  "claude-fable-5": {
+   "input": 0.00001,
+   "output": 0.00005,
+   "cacheRead": 0.000001,
+   "cacheWrite": 0.0000125,
+   "cacheWrite1h": 0.00002
+  },
+  "claude-fable-5-1": {
+   "input": 0.00001,
+   "output": 0.00005,
+   "cacheRead": 2.5e-7,
+   "cacheWrite": 0.0000125,
+   "cacheWrite1h": 0.00002
+  },
+  "claude-opus-5-5": {
+   "input": 0.000004,
+   "output": 0.00002,
+   "cacheRead": 2e-7,
+   "cacheWrite": 0.000005,
+   "cacheWrite1h": 0.000008
+  },
+  "claude-opus-5": {
+   "input": 0.000005,
+   "output": 0.000025,
+   "cacheRead": 5e-7,
+   "cacheWrite": 0.00000625,
+   "cacheWrite1h": 0.00001
+  },
+  "claude-opus-4-8": {
+   "input": 0.000005,
+   "output": 0.000025,
+   "cacheRead": 5e-7,
+   "cacheWrite": 0.00000625,
+   "cacheWrite1h": 0.00001
+  },
+  "computer-use-preview": {
+   "input": 0.000003,
+   "output": 0.000012,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "computer-use-preview-2025-03-11": {
+   "input": 0.000003,
+   "output": 0.000012,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "ft:gpt-3.5-turbo": {
+   "input": 0.000003,
+   "output": 0.000006,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "ft:gpt-3.5-turbo-0125": {
+   "input": 0.000003,
+   "output": 0.000006,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "ft:gpt-3.5-turbo-0613": {
+   "input": 0.000003,
+   "output": 0.000006,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "ft:gpt-3.5-turbo-1106": {
+   "input": 0.000003,
+   "output": 0.000006,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "ft:gpt-4-0613": {
+   "input": 0.00003,
+   "output": 0.00006,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "ft:gpt-4o-2024-08-06": {
+   "input": 0.00000375,
+   "output": 0.000015,
+   "cacheRead": 0.000001875,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "ft:gpt-4o-2024-11-20": {
+   "input": 0.00000375,
+   "output": 0.000015,
+   "cacheRead": null,
+   "cacheWrite": 0.000001875,
+   "cacheWrite1h": null
+  },
+  "ft:gpt-4o-mini-2024-07-18": {
+   "input": 3e-7,
+   "output": 0.0000012,
+   "cacheRead": 1.5e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "ft:gpt-4.1-2025-04-14": {
+   "input": 0.000003,
+   "output": 0.000012,
+   "cacheRead": 7.5e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "ft:gpt-4.1-mini-2025-04-14": {
+   "input": 8e-7,
+   "output": 0.0000032,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "ft:gpt-4.1-nano-2025-04-14": {
+   "input": 2e-7,
+   "output": 8e-7,
+   "cacheRead": 5e-8,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "ft:o4-mini-2025-04-16": {
+   "input": 0.000004,
+   "output": 0.000016,
+   "cacheRead": 0.000001,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-3.5-turbo": {
+   "input": 5e-7,
+   "output": 0.0000015,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-3.5-turbo-0125": {
+   "input": 5e-7,
+   "output": 0.0000015,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-3.5-turbo-1106": {
+   "input": 0.000001,
+   "output": 0.000002,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-3.5-turbo-16k": {
+   "input": 0.000003,
+   "output": 0.000004,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-4": {
+   "input": 0.00003,
+   "output": 0.00006,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-4-0613": {
+   "input": 0.00003,
+   "output": 0.00006,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-4-1106-preview": {
+   "input": 0.00001,
+   "output": 0.00003,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-4-turbo": {
+   "input": 0.00001,
+   "output": 0.00003,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-4-turbo-2024-04-09": {
+   "input": 0.00001,
+   "output": 0.00003,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-4.1": {
+   "input": 0.000002,
+   "output": 0.000008,
+   "cacheRead": 5e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-4.1-2025-04-14": {
+   "input": 0.000002,
+   "output": 0.000008,
+   "cacheRead": 5e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-4.1-mini": {
+   "input": 4e-7,
+   "output": 0.0000016,
+   "cacheRead": 1e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-4.1-mini-2025-04-14": {
+   "input": 4e-7,
+   "output": 0.0000016,
+   "cacheRead": 1e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-4.1-nano": {
+   "input": 1e-7,
+   "output": 4e-7,
+   "cacheRead": 2.5e-8,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-4.1-nano-2025-04-14": {
+   "input": 1e-7,
+   "output": 4e-7,
+   "cacheRead": 2.5e-8,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-4o": {
+   "input": 0.0000025,
+   "output": 0.00001,
+   "cacheRead": 0.00000125,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-4o-2024-05-13": {
+   "input": 0.000005,
+   "output": 0.000015,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-4o-2024-08-06": {
+   "input": 0.0000025,
+   "output": 0.00001,
+   "cacheRead": 0.00000125,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-4o-2024-11-20": {
+   "input": 0.0000025,
+   "output": 0.00001,
+   "cacheRead": 0.00000125,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-4o-audio-preview-2024-12-17": {
+   "input": 0.0000025,
+   "output": 0.00001,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-4o-audio-preview-2025-06-03": {
+   "input": 0.0000025,
+   "output": 0.00001,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-audio": {
+   "input": 0.0000025,
+   "output": 0.00001,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-audio-1.5": {
+   "input": 0.0000025,
+   "output": 0.00001,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-audio-2025-08-28": {
+   "input": 0.0000025,
+   "output": 0.00001,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-audio-mini": {
+   "input": 6e-7,
+   "output": 0.0000024,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-audio-mini-2025-10-06": {
+   "input": 6e-7,
+   "output": 0.0000024,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-audio-mini-2025-12-15": {
+   "input": 6e-7,
+   "output": 0.0000024,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-4o-mini": {
+   "input": 1.5e-7,
+   "output": 6e-7,
+   "cacheRead": 7.5e-8,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-4o-mini-2024-07-18": {
+   "input": 1.5e-7,
+   "output": 6e-7,
+   "cacheRead": 7.5e-8,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-4o-mini-audio-preview-2024-12-17": {
+   "input": 1.5e-7,
+   "output": 6e-7,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-4o-mini-search-preview": {
+   "input": 1.5e-7,
+   "output": 6e-7,
+   "cacheRead": 7.5e-8,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-4o-mini-search-preview-2025-03-11": {
+   "input": 1.5e-7,
+   "output": 6e-7,
+   "cacheRead": 7.5e-8,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-4o-search-preview": {
+   "input": 0.0000025,
+   "output": 0.00001,
+   "cacheRead": 0.00000125,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-4o-search-preview-2025-03-11": {
+   "input": 0.0000025,
+   "output": 0.00001,
+   "cacheRead": 0.00000125,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5": {
+   "input": 0.00000125,
+   "output": 0.00001,
+   "cacheRead": 1.25e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5-codex": {
+   "input": 0.00000125,
+   "output": 0.00001,
+   "cacheRead": 1.25e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5.1": {
+   "input": 0.00000125,
+   "output": 0.00001,
+   "cacheRead": 1.25e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5.1-codex-mini": {
+   "input": 2.5e-7,
+   "output": 0.000002,
+   "cacheRead": 2.5e-8,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5.1-codex-max": {
+   "input": 0.00000125,
+   "output": 0.00001,
+   "cacheRead": 1.25e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5.1-codex": {
+   "input": 0.00000125,
+   "output": 0.00001,
+   "cacheRead": 1.25e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5.1-chat-latest": {
+   "input": 0.00000125,
+   "output": 0.00001,
+   "cacheRead": 1.25e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5.1-2025-11-13": {
+   "input": 0.00000125,
+   "output": 0.00001,
+   "cacheRead": 1.25e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5.2": {
+   "input": 0.00000175,
+   "output": 0.000014,
+   "cacheRead": 1.75e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5.2-codex": {
+   "input": 0.00000175,
+   "output": 0.000014,
+   "cacheRead": 1.75e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5.2-chat-latest": {
+   "input": 0.00000175,
+   "output": 0.000014,
+   "cacheRead": 1.75e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5.2-2025-12-11": {
+   "input": 0.00000175,
+   "output": 0.000014,
+   "cacheRead": 1.75e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5.2-pro": {
+   "input": 0.000021,
+   "output": 0.000168,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5.2-pro-2025-12-11": {
+   "input": 0.000021,
+   "output": 0.000168,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-6-astra": {
+   "input": 0.00001,
+   "output": 0.00005,
+   "cacheRead": 0.000001,
+   "cacheWrite": 0.0000125,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 272000,
+    "input": 0.00002,
+    "output": 0.000075,
+    "cacheRead": 0.000002,
+    "cacheWrite": 0.000025,
+    "cacheWrite1h": null
+   }
+  },
+  "gpt-6-sol": {
+   "input": 0.000002,
+   "output": 0.00001,
+   "cacheRead": 2e-7,
+   "cacheWrite": 0.0000025,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 272000,
+    "input": 0.000004,
+    "output": 0.000015,
+    "cacheRead": 4e-7,
+    "cacheWrite": 0.000005,
+    "cacheWrite1h": null
+   }
+  },
+  "gpt-6-luna": {
+   "input": 1e-7,
+   "output": 5e-7,
+   "cacheRead": 1e-8,
+   "cacheWrite": 1.25e-7,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 272000,
+    "input": 2e-7,
+    "output": 7.5e-7,
+    "cacheRead": 2e-8,
+    "cacheWrite": 2.5e-7,
+    "cacheWrite1h": null
+   }
+  },
+  "gpt-5.6": {
+   "input": 0.000004,
+   "output": 0.00002,
+   "cacheRead": 4e-7,
+   "cacheWrite": 0.000005,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 272000,
+    "input": 0.000008,
+    "output": 0.00003,
+    "cacheRead": 8e-7,
+    "cacheWrite": 0.00001,
+    "cacheWrite1h": null
+   }
+  },
+  "gpt-5.6-sol": {
+   "input": 0.000004,
+   "output": 0.00002,
+   "cacheRead": 4e-7,
+   "cacheWrite": 0.000005,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 272000,
+    "input": 0.000008,
+    "output": 0.00003,
+    "cacheRead": 8e-7,
+    "cacheWrite": 0.00001,
+    "cacheWrite1h": null
+   }
+  },
+  "gpt-5.6-terra": {
+   "input": 0.000002,
+   "output": 0.000012,
+   "cacheRead": 2e-7,
+   "cacheWrite": 0.0000025,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 272000,
+    "input": 0.000004,
+    "output": 0.000018,
+    "cacheRead": 4e-7,
+    "cacheWrite": 0.000005,
+    "cacheWrite1h": null
+   }
+  },
+  "gpt-5.6-luna": {
+   "input": 2e-7,
+   "output": 0.0000012,
+   "cacheRead": 2e-8,
+   "cacheWrite": 2.5e-7,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 272000,
+    "input": 4e-7,
+    "output": 0.0000018,
+    "cacheRead": 4e-8,
+    "cacheWrite": 5e-7,
+    "cacheWrite1h": null
+   }
+  },
+  "gpt-5.6-cyber": {
+   "input": 0.0000125,
+   "output": 0.000075,
+   "cacheRead": 0.00000125,
+   "cacheWrite": 0.000015625,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 272000,
+    "input": 0.000025,
+    "output": 0.0001125,
+    "cacheRead": 0.0000025,
+    "cacheWrite": 0.00003125,
+    "cacheWrite1h": null
+   }
+  },
+  "daybreak-red-latest": {
+   "input": 0.0000125,
+   "output": 0.000075,
+   "cacheRead": 0.00000125,
+   "cacheWrite": 0.000015625,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 272000,
+    "input": 0.000025,
+    "output": 0.0001125,
+    "cacheRead": 0.0000025,
+    "cacheWrite": 0.00003125,
+    "cacheWrite1h": null
+   }
+  },
+  "gpt-daybreak-red-latest": {
+   "input": 0.0000125,
+   "output": 0.000075,
+   "cacheRead": 0.00000125,
+   "cacheWrite": 0.000015625,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 272000,
+    "input": 0.000025,
+    "output": 0.0001125,
+    "cacheRead": 0.0000025,
+    "cacheWrite": 0.00003125,
+    "cacheWrite1h": null
+   }
+  },
+  "daybreak-blue-latest": {
+   "input": 0.000004,
+   "output": 0.00002,
+   "cacheRead": 4e-7,
+   "cacheWrite": 0.000005,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 272000,
+    "input": 0.000008,
+    "output": 0.00003,
+    "cacheRead": 8e-7,
+    "cacheWrite": 0.00001,
+    "cacheWrite1h": null
+   }
+  },
+  "gpt-daybreak-blue-latest": {
+   "input": 0.000004,
+   "output": 0.00002,
+   "cacheRead": 4e-7,
+   "cacheWrite": 0.000005,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 272000,
+    "input": 0.000008,
+    "output": 0.00003,
+    "cacheRead": 8e-7,
+    "cacheWrite": 0.00001,
+    "cacheWrite1h": null
+   }
+  },
+  "chat-latest": {
+   "input": 0.000005,
+   "output": 0.00003,
+   "cacheRead": 5e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5.5": {
+   "input": 0.000005,
+   "output": 0.00003,
+   "cacheRead": 5e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 272000,
+    "input": 0.00001,
+    "output": 0.000045,
+    "cacheRead": 0.000001,
+    "cacheWrite": null,
+    "cacheWrite1h": null
+   }
+  },
+  "gpt-5.5-2026-04-23": {
+   "input": 0.000005,
+   "output": 0.00003,
+   "cacheRead": 5e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 272000,
+    "input": 0.00001,
+    "output": 0.000045,
+    "cacheRead": 0.000001,
+    "cacheWrite": null,
+    "cacheWrite1h": null
+   }
+  },
+  "gpt-5.5-pro": {
+   "input": 0.00003,
+   "output": 0.00018,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 272000,
+    "input": 0.00006,
+    "output": 0.00027,
+    "cacheRead": null,
+    "cacheWrite": null,
+    "cacheWrite1h": null
+   }
+  },
+  "gpt-5.5-pro-2026-04-23": {
+   "input": 0.00003,
+   "output": 0.00018,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 272000,
+    "input": 0.00006,
+    "output": 0.00027,
+    "cacheRead": null,
+    "cacheWrite": null,
+    "cacheWrite1h": null
+   }
+  },
+  "gpt-5.4": {
+   "input": 0.0000025,
+   "output": 0.000015,
+   "cacheRead": 2.5e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 272000,
+    "input": 0.000005,
+    "output": 0.0000225,
+    "cacheRead": 5e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null
+   }
+  },
+  "gpt-5.4-2026-03-05": {
+   "input": 0.0000025,
+   "output": 0.000015,
+   "cacheRead": 2.5e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 272000,
+    "input": 0.000005,
+    "output": 0.0000225,
+    "cacheRead": 5e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null
+   }
+  },
+  "gpt-5.4-pro": {
+   "input": 0.00003,
+   "output": 0.00018,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 272000,
+    "input": 0.00006,
+    "output": 0.00027,
+    "cacheRead": null,
+    "cacheWrite": null,
+    "cacheWrite1h": null
+   }
+  },
+  "gpt-5.4-pro-2026-03-05": {
+   "input": 0.00003,
+   "output": 0.00018,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 272000,
+    "input": 0.00006,
+    "output": 0.00027,
+    "cacheRead": null,
+    "cacheWrite": null,
+    "cacheWrite1h": null
+   }
+  },
+  "gpt-5.4-mini": {
+   "input": 7.5e-7,
+   "output": 0.0000045,
+   "cacheRead": 7.5e-8,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5.4-mini-2026-03-17": {
+   "input": 7.5e-7,
+   "output": 0.0000045,
+   "cacheRead": 7.5e-8,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5.4-nano": {
+   "input": 2e-7,
+   "output": 0.00000125,
+   "cacheRead": 2e-8,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5.4-nano-2026-03-17": {
+   "input": 2e-7,
+   "output": 0.00000125,
+   "cacheRead": 2e-8,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5-pro": {
+   "input": 0.000015,
+   "output": 0.00012,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5-pro-2025-10-06": {
+   "input": 0.000015,
+   "output": 0.00012,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5-2025-08-07": {
+   "input": 0.00000125,
+   "output": 0.00001,
+   "cacheRead": 1.25e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5-chat": {
+   "input": 0.00000125,
+   "output": 0.00001,
+   "cacheRead": 1.25e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5-chat-latest": {
+   "input": 0.00000125,
+   "output": 0.00001,
+   "cacheRead": 1.25e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5.3-codex": {
+   "input": 0.00000175,
+   "output": 0.000014,
+   "cacheRead": 1.75e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5.3-chat-latest": {
+   "input": 0.00000175,
+   "output": 0.000014,
+   "cacheRead": 1.75e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5-mini": {
+   "input": 2.5e-7,
+   "output": 0.000002,
+   "cacheRead": 2.5e-8,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5-mini-2025-08-07": {
+   "input": 2.5e-7,
+   "output": 0.000002,
+   "cacheRead": 2.5e-8,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5-nano": {
+   "input": 5e-8,
+   "output": 4e-7,
+   "cacheRead": 5e-9,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5-nano-2025-08-07": {
+   "input": 5e-8,
+   "output": 4e-7,
+   "cacheRead": 5e-9,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "kimi-k2.7-code": {
+   "input": 9.5e-7,
+   "output": 0.000004,
+   "cacheRead": 1.9e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "kimi-k2.5": {
+   "input": 6e-7,
+   "output": 0.000003,
+   "cacheRead": 1e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "kimi-k2.6": {
+   "input": 9.5e-7,
+   "output": 0.000004,
+   "cacheRead": 1.6e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "kimi-k3": {
+   "input": 0.000003,
+   "output": 0.000015,
+   "cacheRead": 3e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "moonshot-v1-128k": {
+   "input": 0.000002,
+   "output": 0.000005,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "moonshot-v1-128k-vision-preview": {
+   "input": 0.000002,
+   "output": 0.000005,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "moonshot-v1-32k": {
+   "input": 0.000001,
+   "output": 0.000003,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "moonshot-v1-32k-vision-preview": {
+   "input": 0.000001,
+   "output": 0.000003,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "moonshot-v1-8k": {
+   "input": 2e-7,
+   "output": 0.000002,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "moonshot-v1-8k-vision-preview": {
+   "input": 2e-7,
+   "output": 0.000002,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "moonshot-v1-auto": {
+   "input": 0.000002,
+   "output": 0.000005,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "o1": {
+   "input": 0.000015,
+   "output": 0.00006,
+   "cacheRead": 0.0000075,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "o1-2024-12-17": {
+   "input": 0.000015,
+   "output": 0.00006,
+   "cacheRead": 0.0000075,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "o1-pro": {
+   "input": 0.00015,
+   "output": 0.0006,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "o1-pro-2025-03-19": {
+   "input": 0.00015,
+   "output": 0.0006,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "o3": {
+   "input": 0.000002,
+   "output": 0.000008,
+   "cacheRead": 5e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "o3-deep-research": {
+   "input": 0.00001,
+   "output": 0.00004,
+   "cacheRead": 0.0000025,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "o3-deep-research-2025-06-26": {
+   "input": 0.00001,
+   "output": 0.00004,
+   "cacheRead": 0.0000025,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "o3-2025-04-16": {
+   "input": 0.000002,
+   "output": 0.000008,
+   "cacheRead": 5e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "o3-mini": {
+   "input": 0.0000011,
+   "output": 0.0000044,
+   "cacheRead": 5.5e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "o3-mini-2025-01-31": {
+   "input": 0.0000011,
+   "output": 0.0000044,
+   "cacheRead": 5.5e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "o3-pro": {
+   "input": 0.00002,
+   "output": 0.00008,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "o3-pro-2025-06-10": {
+   "input": 0.00002,
+   "output": 0.00008,
+   "cacheRead": null,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "o4-mini": {
+   "input": 0.0000011,
+   "output": 0.0000044,
+   "cacheRead": 2.75e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "o4-mini-deep-research": {
+   "input": 0.000002,
+   "output": 0.000008,
+   "cacheRead": 5e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "o4-mini-deep-research-2025-06-26": {
+   "input": 0.000002,
+   "output": 0.000008,
+   "cacheRead": 5e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "o4-mini-2025-04-16": {
+   "input": 0.0000011,
+   "output": 0.0000044,
+   "cacheRead": 2.75e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "grok-4.20-multi-agent-beta-0309": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.20-beta-0309-reasoning": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.20-0309-reasoning": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.20-beta-0309-non-reasoning": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.3": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.3-latest": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.5": {
+   "input": 0.000002,
+   "output": 0.000006,
+   "cacheRead": 3e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.000004,
+    "output": 0.000012,
+    "cacheRead": 6e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.5-latest": {
+   "input": 0.000002,
+   "output": 0.000006,
+   "cacheRead": 3e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.000004,
+    "output": 0.000012,
+    "cacheRead": 6e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-build-latest": {
+   "input": 0.000002,
+   "output": 0.000006,
+   "cacheRead": 3e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.000004,
+    "output": 0.000012,
+    "cacheRead": 6e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.6": {
+   "input": 0.000002,
+   "output": 0.000006,
+   "cacheRead": 5e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.000004,
+    "output": 0.000012,
+    "cacheRead": 0.000001,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.7": {
+   "input": 0.000002,
+   "output": 0.000006,
+   "cacheRead": 5e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.000004,
+    "output": 0.000012,
+    "cacheRead": 0.000001,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "gpt-5-search-api": {
+   "input": 0.00000125,
+   "output": 0.00001,
+   "cacheRead": 1.25e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5-search-api-2025-10-14": {
+   "input": 0.00000125,
+   "output": 0.00001,
+   "cacheRead": 1.25e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "grok-4.20-0309-non-reasoning": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.20-multi-agent-0309": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-build-0.1": {
+   "input": 0.000001,
+   "output": 0.000002,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.000002,
+    "output": 0.000004,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "claude-mythos-5": {
+   "input": 0.00001,
+   "output": 0.00005,
+   "cacheRead": 0.000001,
+   "cacheWrite": 0.0000125,
+   "cacheWrite1h": 0.00002
+  },
+  "claude-mythos-5-1": {
+   "input": 0.00001,
+   "output": 0.00005,
+   "cacheRead": 2.5e-7,
+   "cacheWrite": 0.0000125,
+   "cacheWrite1h": 0.00002
+  },
+  "claude-mythos-preview": {
+   "input": 0.00001,
+   "output": 0.00005,
+   "cacheRead": 0.000001,
+   "cacheWrite": 0.0000125,
+   "cacheWrite1h": 0.00002
+  },
+  "grok-4.20": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.20-reasoning": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.20-reasoning-latest": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.20-non-reasoning": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.20-non-reasoning-latest": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.20-multi-agent": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.20-multi-agent-latest": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "gpt-5.5-cyber": {
+   "input": 0.0000125,
+   "output": 0.000075,
+   "cacheRead": 0.00000125,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-5.5-cyber-preview": {
+   "input": 0.0000125,
+   "output": 0.000075,
+   "cacheRead": 0.00000125,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-rosalind-research": {
+   "input": 0.000005,
+   "output": 0.000025,
+   "cacheRead": 5e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "grok-4.20-0309": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.20-beta": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.20-beta-0309": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.20-beta-latest": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.20-beta-latest-non-reasoning": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.20-beta-latest-reasoning": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.20-beta-non-reasoning": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.20-beta-reasoning": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.20-experimental-beta-0304": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.20-experimental-beta-0304-non-reasoning": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.20-experimental-beta-0304-reasoning": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.20-experimental-beta-latest": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.20-experimental-beta-non-reasoning-latest": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.20-experimental-beta-reasoning-latest": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.20-multi-agent-beta-latest": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.20-multi-agent-experimental-beta-0304": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.20-multi-agent-experimental-beta-latest": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.20-non-reasoning-gv2": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-4.20-reasoning-gv2": {
+   "input": 0.00000125,
+   "output": 0.0000025,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.0000025,
+    "output": 0.000005,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-code-fast": {
+   "input": 0.000001,
+   "output": 0.000002,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.000002,
+    "output": 0.000004,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-code-fast-1": {
+   "input": 0.000001,
+   "output": 0.000002,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.000002,
+    "output": 0.000004,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "grok-code-fast-1-0825": {
+   "input": 0.000001,
+   "output": 0.000002,
+   "cacheRead": 2e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 200000,
+    "input": 0.000002,
+    "output": 0.000004,
+    "cacheRead": 4e-7,
+    "cacheWrite": null,
+    "cacheWrite1h": null,
+    "atSizeUnknown": true
+   }
+  },
+  "gpt-6.1-sol": {
+   "input": 0.000002,
+   "output": 0.00001,
+   "cacheRead": 1e-7,
+   "cacheWrite": 0.0000025,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 272000,
+    "input": 0.000004,
+    "output": 0.000015,
+    "cacheRead": 2e-7,
+    "cacheWrite": 0.000005,
+    "cacheWrite1h": null
+   }
+  },
+  "claude-haiku-5-5": {
+   "input": 1e-7,
+   "output": 5e-7,
+   "cacheRead": 1e-8,
+   "cacheWrite": 1.25e-7,
+   "cacheWrite1h": 2e-7,
+   "above": {
+    "at": 100000,
+    "input": 5e-7,
+    "output": 0.0000025,
+    "cacheRead": 5e-8,
+    "cacheWrite": 6.25e-7,
+    "cacheWrite1h": 0.000001
+   }
+  },
+  "gpt-rosalind-discovery": {
+   "input": 0.000005,
+   "output": 0.000025,
+   "cacheRead": 5e-7,
+   "cacheWrite": null,
+   "cacheWrite1h": null
+  },
+  "gpt-6.1-terra": {
+   "input": 0.000001,
+   "output": 0.000005,
+   "cacheRead": 5e-8,
+   "cacheWrite": 0.00000125,
+   "cacheWrite1h": null,
+   "above": {
+    "at": 272000,
+    "input": 0.000002,
+    "output": 0.0000075,
+    "cacheRead": 1e-7,
+    "cacheWrite": 0.0000025,
+    "cacheWrite1h": null
+   }
+  }
+ }
+}

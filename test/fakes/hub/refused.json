@@ -1,0 +1,7 @@
+{
+ "status_code": 401,
+ "body": {
+  "title": "Authentication Error",
+  "status": 401
+ }
+}

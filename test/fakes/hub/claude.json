@@ -1,0 +1,68 @@
+{
+ "status_code": 200,
+ "body": {
+  "five_hour": {
+   "utilization": 10,
+   "resets_at": "2026-11-06T18:00:00.123456+00:00",
+   "limit_dollars": null,
+   "used_dollars": null
+  },
+  "seven_day": {
+   "utilization": 20,
+   "resets_at": "2026-11-10T12:00:00.123456+00:00",
+   "limit_dollars": null,
+   "used_dollars": null
+  },
+  "seven_day_opus": null,
+  "extra_usage": {
+   "is_enabled": false,
+   "monthly_limit": null,
+   "used_credits": null,
+   "utilization": null,
+   "currency": null,
+   "decimal_places": null,
+   "disabled_reason": null,
+   "credits_ever_enabled": false
+  },
+  "limits": [
+   {
+    "kind": "session",
+    "group": "session",
+    "percent": 10,
+    "resets_at": "2026-11-06T18:00:00.123456+00:00",
+    "scope": null
+   },
+   {
+    "kind": "weekly_all",
+    "group": "weekly",
+    "percent": 20,
+    "resets_at": "2026-11-10T12:00:00.123456+00:00",
+    "scope": null
+   },
+   {
+    "kind": "weekly_scoped",
+    "group": "weekly",
+    "percent": 10,
+    "resets_at": "2026-11-10T12:00:00.123456+00:00",
+    "scope": {
+     "model": {
+      "id": null,
+      "display_name": "Fable"
+     },
+     "surface": null
+    }
+   }
+  ],
+  "spend": {
+   "used": {
+    "amount_minor": 0,
+    "currency": "USD",
+    "exponent": 2
+   },
+   "limit": null,
+   "percent": 0,
+   "enabled": false,
+   "disabled_reason": null
+  }
+ }
+}
