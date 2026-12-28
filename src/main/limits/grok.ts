@@ -66,6 +66,7 @@ export async function readGrokLimits(toolPath: string, cwd: string, appVersion: 
     if (init.error) return { state: { kind: "error", detail: `Grok would not start: ${init.error.message ?? "error"}` }, version };
     version = typeof init.result?._meta?.agentVersion === "string" ? init.result._meta.agentVersion.match(/\d+\.\d+\.\d+/)?.[0] ?? null : null;
     const auth = await call("_x.ai/auth/check_subscription", {});
+    if (auth.error) return { state: { kind: "error", detail: "Grok couldn't check your subscription." }, version };
     if (auth.result?.authenticated === false) {
       const via = routedVia(join(home ?? defaultHome("grok"), "config.toml"));
       return { state: via ? { kind: "no-limits", detail: `Grok here runs through ${via}, with no sign-in of its own, so there are no limits to read on this computer.` } : { kind: "signed-out", detail: "Grok has no sign-in on this computer." }, version };

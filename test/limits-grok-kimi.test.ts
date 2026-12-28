@@ -87,6 +87,11 @@ describe("Grok limits (fake grok agent stdio)", () => {
     const f = withFake("error");
     expect((await readGrokLimits(fake("grok"), f.cwd, "0.5.0", 10_000)).state).toEqual({ kind: "error", detail: "Grok limits unavailable: billing unavailable" });
   });
+  it("a failed Grok sign-in check cannot turn into a successful billing check", async () => {
+    const f = withFake("auth-error");
+    expect((await readGrokLimits(fake("grok"), f.cwd, "0.5.0", 10_000)).state.kind).toBe("error");
+    expect(f.lines("METHOD ")).not.toContain("_x.ai/billing");
+  });
   it("a period without a percentage reads as under 1%, with no percent drawn, not as no limits", () => {
     const s = normalizeGrokBilling({ subscription_tier: "SuperGrok", config: { currentPeriod: { type: "USAGE_PERIOD_TYPE_WEEKLY", start: "2026-10-27T18:00:00.123Z", end: "2026-11-03T18:00:00.123Z" }, onDemandCap: { val: 0 }, onDemandUsed: { val: 0 }, prepaidBalance: { val: 0 }, isUnifiedBillingUser: true } });
     expect(s.kind).toBe("rows");
