@@ -310,8 +310,8 @@ async function offerNewFolders(): Promise<void> {
   settingsQueue = run.catch(() => {});
   await run.catch(() => { /* offered again at the next snapshot */ });
 }
-/** A newly found tool gets its limits read now rather than at the next scheduled check. */
-const askNew = (ids: ToolId[]) => { for (const id of ids) if (tools[id]?.found && hasLimits(id) && sources().includes(id)) poller.refresh(id); };
+/** A newly found tool gets its limits read now, from every folder it has, rather than at the next scheduled check. */
+const askNew = (ids: ToolId[]) => { for (const s of sources()) if (!s.startsWith("hub:") && ids.includes(sourceTool(s)) && tools[sourceTool(s)]?.found) poller.refresh(s); };
 /** What came to this computer since: a tool's first history folder, and a tool that was not here. Only file names are looked at to notice either. */
 async function findNew(): Promise<void> {
   await offerNewFolders();
