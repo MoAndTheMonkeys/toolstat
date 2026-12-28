@@ -233,6 +233,34 @@ describe("the first read", () => {
 });
 
 describe("a start from the saved history", () => {
+  it.each(["save", "put"] as const)("reconciles the page when a failed %s rolls back additions, removals and edits", async (step) => {
+    const dir = tmp(), f = join(dir, "s.jsonl"), db = new HistoryDb(), page: Keyed = new Map();
+    const svc = new HistoryService(db, () => src(dir), (change) => {
+      if (change) fromWire(structuredClone(toWire({ change })), page);
+    });
+    const saved = line("a", 1) + line("b", 2);
+    writeFileSync(f, saved);
+    await svc.rescan();
+    writeFileSync(f, line("b", 20) + line("c", 30));
+    await svc.rescan();
+    expect(sum([...page.values()])).toBe(50);
+    vi.spyOn(db, step).mockImplementationOnce(() => { throw new Error("disk full"); });
+    if (step === "save") {
+      svc.flush();
+      expect(svc.lastRead.saveError).toBe("disk full");
+    } else {
+      appendFileSync(f, line("d", 40));
+      await svc.rescan();
+      expect(svc.lastRead.errors).toEqual(["disk full"]);
+    }
+    expect(page).toEqual(db.merged());
+    writeFileSync(f, saved);
+    await svc.rescan();
+    expect(page).toEqual(db.merged());
+    expect(sum([...page.values()])).toBe(3);
+    svc.close();
+  });
+
   const restart = async () => {
     const root = tmp(), dir = join(root, "projects"), f = join(dir, "s.jsonl");
     mkdirSync(dir, { recursive: true });

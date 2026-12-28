@@ -120,11 +120,18 @@ export class HistoryDb {
     this.unsaved.clear();
     return true;
   }
-  /** Go back to what was last saved. */
-  revert(): void {
+  /** Go back to what was last saved, correcting the keys the page saw before the rollback. */
+  revert(sent?: ReadonlyMap<string, boolean>): RecordChange {
     if (this.sql.isTransaction) this.sql.exec("rollback");
     this.open = false;
     this.load();
+    const correction: RecordChange = { added: [], changed: [], removed: [] };
+    if (sent) for (const [key, visible] of sent) {
+      const saved = this.count ? this.record(key) : null;
+      if (saved) (visible ? correction.changed : correction.added).push([key, saved]);
+      else if (visible) correction.removed.push(key);
+    }
+    return correction;
   }
   close(): void { this.sql.close(); }
   /** Save a store being built, empty or not, all of it in its one file. */
