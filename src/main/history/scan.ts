@@ -220,7 +220,9 @@ export async function scan(
     const prev = cache.files[f.path];
     // The person may have picked just one Kimi agent, below the session's state file.
     const projectAllowed = f.tool !== "kimi" || allowed(kimiStatePath(f.path), "kimi");
-    const old = prev?.gone || (!projectAllowed && prev?.project) ? undefined : prev;
+    // A partial state file can finish writing without a change to wire.jsonl.
+    const recovered = projectAllowed && f.tool === "kimi" && prev?.tool === "kimi" && !prev.project ? sessionProject("kimi", f.path) : null;
+    const old = prev?.gone || (!projectAllowed && prev?.project) || recovered ? undefined : prev;
     // A tool's one database can change in place without moving its size or time, so every full read rereads it. A
     // folder of conversation databases is too large for that (agy's: over a gigabyte), and agy writes through the log.
     // A database that failed to read is tried again when it changes, and otherwise at most every RETRY_FAILED_MS.
@@ -270,7 +272,7 @@ export async function scan(
     }
     const entry: FileEntry = same
       ? { ...old!, codex: old!.codex ? structuredClone(old!.codex) : undefined, muse: old!.muse ? { ...old!.muse } : undefined }
-      : { tool: f.tool, size: 0, mtimeMs: 0, ino: f.ino, offset: 0, prefixHash: "", skipped: 0, lines: 0, codex: f.tool === "codex" ? newCodexState() : undefined, muse: f.tool === "muse" ? newMuseState() : undefined, project: projectAllowed ? sessionProject(f.tool, f.path) : null };
+      : { tool: f.tool, size: 0, mtimeMs: 0, ino: f.ino, offset: 0, prefixHash: "", skipped: 0, lines: 0, codex: f.tool === "codex" ? newCodexState() : undefined, muse: f.tool === "muse" ? newMuseState() : undefined, project: projectAllowed ? recovered ?? sessionProject(f.tool, f.path) : null };
     const counters = newCounters(), records: KeyedRecord[] = [];
     const session = f.tool === "kimi" ? kimiSession(f.path) : "";
     const tool = f.tool as LineTool;

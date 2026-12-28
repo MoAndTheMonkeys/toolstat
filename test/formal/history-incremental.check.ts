@@ -119,15 +119,19 @@ const GROUPS: Record<string, Record<string, Script>> = {
     kimiMain: { tool: "kimi", rel: "kimi/wd_app/session_x/agents/main/wire.jsonl", lines: [kimiUse("main", 1790000010000, 2001), kimiUse("main", 1790000020000, 2002), kimiUse("main", 1790000030000, 4003, "session")] },
     kimiAgent: { tool: "kimi", rel: "kimi/wd_app/session_x/agents/agent-0/wire.jsonl", lines: [kimiUse("agent-0", 1790000010000, 2004), kimiUse("agent-0", 1790000040000, 2005)] },
   },
+  "Kimi state written late": {
+    kimiLate: { tool: "kimi", rel: "kimi/wd_app/session_late/agents/main/wire.jsonl", lines: [kimiUse("main", 1790000010000, 2001), kimiUse("main", 1790000020000, 2002)] },
+  },
   Pi: {
     piMain: { tool: "pi", rel: "pi/--F--Code-pi-app--/2026-12-08T09-00-00-000Z_s1.jsonl", lines: [piHead("F:\\Code\\pi-app", "2026-12-08T09:00:00.000Z"), piReply("p1", "2026-12-08T09:00:15.000Z", 1001), piTool("t1", "2026-12-08T09:00:20.000Z", 1005), piReply("p2", "2026-12-08T09:01:00.000Z", 1002)] },
     piFork: { tool: "pi", rel: "pi/--F--Code--/2026-12-08T09-20-00-000Z_s2.jsonl", lines: [piHead("F:\\Code", "2026-12-08T09:20:00.000Z", "s1.jsonl"), piReply("p1", "2026-12-08T09:00:15.000Z", 1001), piTool("t1", "2026-12-08T09:00:20.000Z", 1005), piReply("p3", "2026-12-08T10:00:00.000Z", 1003)] },
   },
 };
 
-type Op = { kind: "append" | "half" | "rewrite" | "truncate" | "delete" | "live"; file: string } | { kind: "full" };
+type Op = { kind: "append" | "half" | "rewrite" | "truncate" | "delete" | "live" | "state"; file: string } | { kind: "full" };
 const opsOf = (files: string[]): Op[] => [
   ...files.flatMap((file) => (["append", "half", "rewrite", "truncate", "delete", "live"] as const).map((kind) => ({ kind, file }))),
+  ...(files.includes("kimiLate") ? [{ kind: "state" as const, file: "kimiLate" }] : []),
   { kind: "full" },
 ];
 const show = (o: Op) => (o.kind === "full" ? "full read" : `${o.kind} ${o.file}`);
@@ -201,6 +205,12 @@ class World {
   async apply(o: Op, trace: Op[]): Promise<void> {
     if (o.kind === "full") return this.read(trace);
     const p = this.path(o.file), s = (this.state[o.file] ??= { written: 0, half: false }), lines = this.scripts[o.file].lines;
+    if (o.kind === "state") {
+      const session = join(this.root, "kimi/wd_app/session_late");
+      mkdirSync(session, { recursive: true });
+      writeFileSync(join(session, "state.json"), JSON.stringify({ cwd: "/work/garden" }));
+      return;
+    }
     // The watcher saw the file change: a live read of just that file, as HistoryService.rescan(true) does.
     if (o.kind === "live") return existsSync(p) ? this.read(trace, { quick: true, paths: [{ path: p, tool: this.scripts[o.file].tool }] }) : undefined;
     if (o.kind === "append" || o.kind === "half") {

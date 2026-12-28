@@ -81,6 +81,20 @@ describe("Grok and Kimi folders", () => {
     db.close();
   });
 
+  it("finds the Kimi project once its state finishes writing, even without a new reply", async () => {
+    const session = tmp(), agent = join(session, "agents", "main"), state = join(session, "state.json");
+    mkdirSync(agent, { recursive: true });
+    writeFileSync(state, '{"cwd":');
+    writeFileSync(join(agent, "wire.jsonl"), kimiUse(1000, 2, 3, 4) + "\n");
+    const db = new HistoryDb(), sources = sourcesFor([{ path: session, kind: "kimi", enabled: true }]);
+    await scan(sources, db);
+    expect(db.change().added[0][1].project).toBeNull();
+    writeFileSync(state, JSON.stringify({ cwd: "/work/garden" }));
+    await scan(sources, db);
+    expect(db.change().changed.map(([, r]) => r.project)).toEqual(["/work/garden"]);
+    db.close();
+  });
+
   it("a scan files each session under its working folder and counts each response once", async () => {
     const grok = join(tmp(), "sessions"), kimi = join(tmp(), "sessions");
     const gs = join(grok, encodeURIComponent("F:\\Code\\app"), "01a1");
