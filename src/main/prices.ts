@@ -62,8 +62,9 @@ export class Prices {
   /** Refresh when the list is older than a day. Failure keeps the current list and records why. */
   async refreshIfDue(now = Date.now()): Promise<boolean> {
     const age = now - Date.parse(this.table.fetchedAtIso ?? this.table.fetchedAt);
-    if (this.table.source !== "bundled" && age < DAY) return false;
-    if (now - this.lastAttempt < 15 * 60e3) return false; // retry an offline failure after 15 minutes
+    // A time ahead of now is from a clock since set right: it says nothing about the list's age.
+    if (this.table.source !== "bundled" && age >= 0 && age < DAY) return false;
+    if (Math.abs(now - this.lastAttempt) < 15 * 60e3) return false; // retry an offline failure after 15 minutes
     this.lastAttempt = now;
     try {
       const res = await this.fetchImpl(PRICE_URL, { signal: AbortSignal.timeout(30_000) });

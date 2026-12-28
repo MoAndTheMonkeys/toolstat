@@ -38,6 +38,18 @@ describe("Prices", () => {
     expect(p.table).toMatchObject({ source: "bundled", fetchedAt: "2026-10-01", lastError: "couldn't reach the public price list (offline?)" });
   });
 
+  it("fetches again when the computer's clock was ahead at the last fetch", async () => {
+    const s = setup(), now = Date.parse("2026-10-19T08:00:00Z");
+    const ahead = new Prices(s.store, s.bundled, okFetch);
+    await ahead.refreshIfDue(Date.parse("2031-01-01T00:00:00Z"));
+    expect(await ahead.refreshIfDue(now), "in the same run, once the clock is right").toBe(true);
+    expect(ahead.table.fetchedAt).toBe("2026-10-19");
+    await s.store.write("prices.json", { ...ahead.table, fetchedAt: "2031-01-01", fetchedAtIso: "2031-01-01T00:00:00.000Z" });
+    const later = new Prices(s.store, s.bundled, okFetch);
+    expect(await later.refreshIfDue(now), "at a later start").toBe(true);
+    expect(later.table.fetchedAt).toBe("2026-10-19");
+  });
+
   it("refreshes from LiteLLM, keeps direct vendor entries only, saves, and waits a day before the next fetch", async () => {
     const s = setup();
     const now = Date.parse("2026-10-19T08:00:00Z");
