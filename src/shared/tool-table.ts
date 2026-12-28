@@ -69,7 +69,7 @@ const table = {
     models: [[/astra/i, "#2F5BD8"], [/sol/i, "#6FA8FF"], [/luna/i, "#9CC3FF"]], family: /gpt|o\d/i,
     command: "codex", env: ["OPENAI_API_KEY"],
     homeVar: "CODEX_HOME", home: "~/.codex", history: ["{home}/sessions", "{home}/archived_sessions", "{config}/orca/codex-runtime-home/home/sessions", "{config}/orca/codex-accounts/*/home/sessions"], file: /^rollout-.*\.jsonl$/,
-    signIn: ["auth.json"], bins: ["{local}/Programs/OpenAI/Codex/bin", "{local}/Programs/codex"],
+    signIn: ["auth.json"], bins: ["{local}/Programs/OpenAI/Codex/bin", "{local}/Programs/codex", "{local}/OpenAI/Codex/bin/*"],
     install: "https://learn.chatgpt.com/docs/codex/cli", login: "login", update: "update", limits: { since: "0.163.0" }, hub: "codex",
   },
   muse: {

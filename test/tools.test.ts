@@ -31,6 +31,11 @@ const ran = () => { try { return readFileSync(join(home, "ran"), "utf8"); } catc
 const setPath = (...dirs: string[]) => { for (const k of Object.keys(process.env)) if (k.toUpperCase() === "PATH") delete process.env[k]; process.env.PATH = [...dirs, ...(win ? [join(keep.SystemRoot ?? "C:\\Windows", "System32")] : ["/bin", "/usr/bin"])].join(delimiter); };
 
 describe("finding a tool", () => {
+  it.runIf(win)("finds the Windows Codex desktop app's versioned command without a terminal PATH", async () => {
+    setPath();
+    const path = put(join(home, "local", "OpenAI", "Codex", "bin", "1234abcd5678ef01"), "codex", "0.180.0");
+    expect(await findTool("codex")).toMatchObject({ path, version: "0.180.0" });
+  });
   it("before Start only looks at names: a tool is found and nothing is run", () => {
     const at = put(join(home, "a"), "kimi", "1.0.0");
     setPath(join(home, "a"));
