@@ -106,6 +106,10 @@ describe("Grok limits (fake grok agent stdio)", () => {
     expect(s.windows[0]).toMatchObject({ id: "grok:period", label: "Weekly", usedPercent: null, resetsAt: Date.parse("2026-11-03T18:00:00.123Z"), windowMins: 10080 });
     expect(s.windows[0].note).toBe("Under 1% so far");
   });
+  it("an unreadable percentage is not mistaken for under 1% usage", () => {
+    const s = normalizeGrokBilling({ config: { creditUsagePercent: "80%", currentPeriod: { end: "2026-12-01T08:00:00Z" } } });
+    expect(s.kind).toBe("unrecognised");
+  });
   it("an on-demand cap adds its own row; a reply without a config is unrecognised", () => {
     expect(rows(normalizeGrokBilling({ config: { creditUsagePercent: 10, currentPeriod: { type: "X" }, onDemandCap: { val: 2000 }, onDemandUsed: { val: 500 } } }))).toEqual([["Usage allowance", 10, null], ["On-demand", 25, null]]);
     expect(normalizeGrokBilling({}).kind).toBe("unrecognised");

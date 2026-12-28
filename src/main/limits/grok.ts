@@ -43,6 +43,7 @@ export function normalizeGrokBilling(r: unknown): LimitState {
   const mins = Number.isFinite(start) && Number.isFinite(end) && end > start ? Math.round((end - start) / 60e3) : null;
   const period = { id: "grok:period", label: PERIOD[c.currentPeriod?.type] ?? "Usage allowance", resetsAt: Number.isFinite(end) ? end : null, windowMins: mins };
   if (fin(c.creditUsagePercent)) windows.push({ ...period, usedPercent: Math.max(0, Math.min(100, c.creditUsagePercent)) });
+  else if (c.creditUsagePercent !== undefined) return { kind: "unrecognised", detail: "Grok reported its usage percentage in an unexpected format." };
   else if (period.resetsAt != null) windows.push({ ...period, usedPercent: null, note: PERCENT_PENDING });
   const cap = c.onDemandCap?.val, used = c.onDemandUsed?.val;
   if (fin(cap) && cap > 0 && fin(used)) windows.push({ id: "grok:on-demand", label: "On-demand", usedPercent: Math.max(0, Math.min(100, (100 * used) / cap)), resetsAt: null, windowMins: null });
