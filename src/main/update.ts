@@ -66,6 +66,12 @@ const started = (cmd: string, args: string[]) => new Promise<void>((resolve, rej
   const p = spawn(cmd, args, { detached: true, stdio: "ignore" });
   p.once("error", reject).once("spawn", () => { p.unref(); resolve(); });
 });
+/**
+ * Opens an AppImage once process `pid` has ended. Electron's own relaunch waits in a process that runs from the
+ * AppImage's mount, and ends with it before it has opened anything.
+ */
+export const openAfterExit = (pid: number, appImage: string, args: string[]) =>
+  started("/bin/sh", ["-c", 'n=0; while kill -0 "$1" 2>/dev/null && [ $n -lt 150 ]; do sleep 0.2; n=$((n+1)); done; shift; exec "$@"', "sh", String(pid), appImage, ...args]);
 const ended = (cmd: string, args: string[]) => new Promise<number>((resolve, reject) => {
   const l = launch(cmd, args), p = spawn(l.cmd, l.args, { stdio: "ignore", windowsHide: true, windowsVerbatimArguments: l.verbatim });
   p.once("error", reject).once("close", (code) => resolve(code ?? 1));

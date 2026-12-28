@@ -1,5 +1,5 @@
 // The app's own update: what it offers, that only a whole, right file is installed, and what the person sees.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server, type ServerResponse } from "node:http";
@@ -11,7 +11,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { macTarget } from "../src/main/former-name";
 import { parseSums, releaseFiles, SIGNATURE, signedSums, SUMS, updateFile, type InstallKind } from "../src/main/release";
-import { installKind, macSwap, newerRelease, Updater, type UpdaterOptions } from "../src/main/update";
+import { installKind, macSwap, newerRelease, openAfterExit, Updater, type UpdaterOptions } from "../src/main/update";
 import type { UpdateState } from "../src/shared/types";
 
 Object.assign(globalThis, { window: { toolstat: {} } });
@@ -214,6 +214,17 @@ it.skipIf(process.platform === "win32")("the Mac swap puts the new app in place,
   writeFileSync(join(bin, "mv"), `#!/bin/sh\n[ -e "${bin}/used" ] && exit 1\n: > "${bin}/used"\nexec /bin/mv "$@"\n`);
   chmodSync(join(bin, "mv"), 0o755);
   expect(swap(true, bin + delimiter + process.env.PATH), "the old app is kept where it was moved").toEqual([false, true]);
+});
+
+it.skipIf(process.platform === "win32")("the AppImage opens again once the app has ended, not before, with what it was started with", async () => {
+  const d = tmp(), image = join(d, "My Apps $1.AppImage"), said = join(d, "said");
+  writeFileSync(image, `#!/bin/sh\nkill -0 $APP 2>/dev/null && echo early > "${said}" || printf '%s|' "$@" > "${said}"\n`);
+  chmodSync(image, 0o755);
+  const app = spawn("sleep", ["1"]);
+  vi.stubEnv("APP", String(app.pid));
+  await openAfterExit(app.pid!, image, ["--no-sandbox", "two words"]);
+  await vi.waitFor(() => expect(readFileSync(said, "utf8")).toBe("--no-sandbox|two words|"), { timeout: 5000 });
+  vi.unstubAllEnvs();
 });
 
 it("a Mac copy still in Usageboard.app moves to Toolstat.app, and any other keeps its place", () => {

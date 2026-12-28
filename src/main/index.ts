@@ -45,7 +45,7 @@ import { discover } from "./discover";
 import { LimitHistory } from "./limits/history";
 import { openSignIn } from "./sign-in";
 import { defaultHome, envFolders, findTool, folderCandidates, foldersAtStart, home, madeUpHome, mayLookIn, seenTool, signInFiles, testDataDir, toolAccounts, withEnvFolders } from "./tools";
-import { installKind, Updater } from "./update";
+import { installKind, openAfterExit, Updater } from "./update";
 import { readUserEnv } from "./user-env";
 import { toWire, type Keyed, type Patch } from "@shared/wire";
 
@@ -163,7 +163,10 @@ const history = new HistoryService(openHistory(dataDir, log), () => settings.fol
 const web = ((url: string, init?: RequestInit) => net.fetch(url, { ...init, credentials: "omit", headers: { ...init?.headers, "user-agent": "Toolstat", "accept-language": "*" } })) as typeof fetch;
 const installed = app.isPackaged ? installKind(process.platform, process.execPath, process.env) : null;
 /** Opens the app again once this run has ended. */
-const openAgain = () => app.relaunch(installed === "appimage" ? { execPath: process.env.APPIMAGE } : undefined);
+function openAgain(): void {
+  if (installed !== "appimage") return app.relaunch();
+  openAfterExit(process.pid, process.env.APPIMAGE!, process.argv.slice(1)).catch((e: Error) => log.write("warn", "open-again", { error: e.message }));
+}
 const updater = new Updater({
   current: app.getVersion(), kind: installed, exe: process.execPath, appImage: process.env.APPIMAGE,
   dir: join(dataDir, "update"), feed: process.env.TOOLSTAT_UPDATE_FEED, fetch: web,
