@@ -72,7 +72,7 @@ function xTicks(P: Period, range: DashRange, n: number): { i: number; label: str
   if (!len) return out;
   const oneDay = range === "24h" || range === "today";
   if (hourly(range) && !oneDay) {
-    P.buckets.forEach((b, i) => { if (new Date(b.t).getHours() === 0) out.push({ i, label: fmtDayShort(b.t) }); });
+    P.buckets.forEach((b, i) => { const label = fmtDayShort(b.t); if (out.at(-1)?.label !== label) out.push({ i, label }); });
     if (out.length <= n) return out;
     const step = Math.ceil(out.length / n);
     return out.filter((_, j) => j % step === 0);

@@ -101,3 +101,16 @@ describe("project icon tiles", () => {
     expect(initials("repo › feature-x")).toBe("FX");
   });
 });
+
+describe("a month in which the clock skips midnight", () => {
+  it("burn counts the first hour of the month on the day of the change", () => {
+    const zone = process.env.TZ;
+    process.env.TZ = "America/Santiago";
+    try {
+      const now = new Date(2026, 8, 6, 15).getTime(), first: UsageRecord = { ...rec(0, "a", 70e6, 0), ts: new Date(2026, 8, 1, 0, 30).getTime() };
+      expect(burn([first], { tools: [], models: [], projects: [] }, now, price).daily[0]).toBeCloseTo(70);
+    } finally {
+      process.env.TZ = zone;
+    }
+  });
+});

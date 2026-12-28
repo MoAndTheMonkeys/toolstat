@@ -3,7 +3,7 @@
 import { duelHourly, type Dashboard, type DashElement, type DuelAvg, type ElementMeasure, type GroupDim, type Scope } from "./dashboards";
 import { HARNESS } from "./colors";
 import { costOf, costParts } from "./pricing";
-import { addDays, D, floorDay, OTHER, period, totalOf, UNATTRIBUTED, type Period } from "./query";
+import { addDays, D, floorDay, floorMonth, OTHER, period, totalOf, UNATTRIBUTED, type Period } from "./query";
 import { TOOLS } from "./tool-table";
 import { TOOL_IDS, type DashRange, type Interval, type ModelPrice, type TokenType, type ToolId, type UsageRecord } from "./types";
 import { addedSince } from "./wire";
@@ -387,13 +387,11 @@ export interface Burn { spent: number; perDay: number | null; projected: number 
  * is no pace and no projection. An estimate of API-equivalent cost, not a bill.
  */
 export function burn(recs: UsageRecord[], s: Scope, now: number, price: Price): Burn {
-  const start = new Date(floorDay(now)); start.setDate(1);
-  const end = new Date(start); end.setMonth(end.getMonth() + 1);
-  const daysInMonth = Math.round((end.getTime() - start.getTime()) / D);
+  const start = floorMonth(now), daysInMonth = Math.round((floorMonth(addDays(start, 31)) - start) / D);
   const dayOfMonth = new Date(now).getDate();
   const days = cellsOf(daysInMonth);
   for (const r of recs) {
-    if (r.ts < start.getTime() || r.ts > now || !inScope(r, s)) continue;
+    if (r.ts < start || r.ts > now || !inScope(r, s)) continue;
     addTo(days[new Date(r.ts).getDate() - 1], costOf(r, price(r.model)));
   }
   const recent = days.slice(dayOfMonth - Math.min(7, dayOfMonth), dayOfMonth), paced = recent.filter((c) => cellValue(c) != null);

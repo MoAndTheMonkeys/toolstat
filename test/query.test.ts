@@ -43,6 +43,22 @@ describe("periods", () => {
       process.env.TZ = prev;
     }
   });
+  it.each([["America/Santiago", "2026-09-06"], ["Africa/Cairo", "2026-04-24"], ["Asia/Beirut", "2026-03-29"]])("in %s, where the clock skips midnight on %s, every later day still starts at midnight", (zone, skipped) => {
+    const prev = process.env.TZ;
+    process.env.TZ = zone;
+    try {
+      const [y, m, d] = skipped.split("-").map(Number), at = (day: number, h: number) => new Date(y, m - 1, day, h).getTime();
+      const month = period("30d", "day", at(d + 10, 12));
+      expect(month.buckets).toHaveLength(30);
+      for (const b of month.buckets) expect(new Date(b.t).getHours(), new Date(b.t).toString()).toBe(new Date(b.t).getDate() === d && new Date(b.t).getMonth() === m - 1 ? 1 : 0);
+      // On the day itself, the week and the month still reach back to their own first midnight.
+      const week = new Date(period("week", "day", at(d, 15)).start), first = new Date(period("month", "day", at(d, 15)).start);
+      expect([week.getDay(), week.getHours()]).toEqual([1, 0]);
+      expect([first.getDate(), first.getHours()]).toEqual([1, 0]);
+    } finally {
+      process.env.TZ = prev;
+    }
+  });
   it("hours stay whole through the repeated daylight-saving hour", () => {
     const prev = process.env.TZ;
     process.env.TZ = "America/New_York";
