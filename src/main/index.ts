@@ -476,7 +476,7 @@ function watchSignIn(source: LimitSourceId, dir: string): void {
 }
 ipcMain.handle("app:signIn", async (_e, source: LimitSourceId) => {
   const a = signIns.find((x) => x.source === source), path = a && tools[a.tool]?.path;
-  if (!path || !TOOLS[a.tool].login) return { ok: false };
+  if (!settings.folders || !path || !TOOLS[a.tool].login) return { ok: false };
   const ok = await openSignIn(a.tool, path, join(dataDir, "claude-cwd"), homeFor(source));
   if (ok) watchSignIn(source, a.dir);
   return { ok };
