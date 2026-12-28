@@ -80,6 +80,10 @@ function xTicks(P: Period, range: DashRange, n: number): { i: number; label: str
   for (let i = 0; i < len; i += step) out.push({ i, label: oneDay ? fmtClock(P.buckets[i].t) : fmtDayShort(P.buckets[i].t) });
   return out;
 }
+/** An SVG label that acts like a button, for a mouse and for a keyboard; plain text when there is nothing to do. */
+const press = (label: string, act?: () => void) => act && { role: "button", tabIndex: 0, "aria-label": label, onClick: act, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(); } } };
+/** A chart's spoken name with its figures, which a screen reader cannot get by pointing. */
+const spoken = (what: string, figures: string[]) => `${what}. ${figures.join(", ")}.`;
 const hourName = (h: number) => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
 
 function Legend({ keys, look, hidden, toggle, unpriced }: { keys: string[]; look: Look; hidden?: Set<string>; toggle?: (k: string) => void; unpriced?: Set<string> }) {
@@ -168,11 +172,13 @@ export function TimeChart({ data, share, fmt, look, aria }: { data: TimeData; sh
     });
   };
   const read = ups.reduce((a, v) => a + v, 0), written = downs.reduce((a, v) => a + v, 0);
+  const sumOf = (row?: (number | null)[]) => (row ?? []).reduce<number>((a, v) => a + (v ?? 0), 0);
+  const figures = vis.map(({ k, i }) => { const v = sumOf(D.vals[i]), left = sumOf(D.unpriced?.[i]); return `${name(g, k)} ${D.down ? `${fmt(v)} read and ${fmt(sumOf(D.down[i]))} written` : share && v ? ratio(v / read) : cellText(whole.has(k) ? null : v, left, fmt)}`; });
   return (
     <div className="chart">
       <div className="plot" ref={ref}>
         {w > 0 && H > 0 && n > 0 && (
-          <svg width={w} height={H} onPointerMove={onMove} onPointerLeave={() => { setHover(null); tip.hide(); }} role="img" aria-label={aria}>
+          <svg width={w} height={H} onPointerMove={onMove} onPointerLeave={() => { setHover(null); tip.hide(); }} role="img" aria-label={spoken(aria, figures)}>
             {anyUn && hatch.defs}
             {hover != null && <rect className="hoverband" x={padL + hover * slot} y={y0} width={slot} height={plotH} />}
             {ticks.map((t) => <g key={t}><line className={t ? "grid" : "axis"} x1={padL} x2={w - padR} y1={Y(t)} y2={Y(t)} /><text className="tick" x={padL - 5} y={Y(t) + 4} textAnchor="end">{share ? pct(t) : t ? fmtAxis(t, fmt) : "0"}</text></g>)}
@@ -201,6 +207,7 @@ export function HeatmapChart({ grid, unpriced, max, keys, parts, cells, m, look 
   const labW = 30, gap = H < 110 ? 2 : 3, cw = Math.max(4, (w - labW - 23 * gap) / 24), ch = Math.max(3, (H - 16 - 7 * gap) / 7);
   const shown = keys.map((k, i) => ({ k, i })).filter(({ k }) => !hidden.has(k));
   const whole = new Set(keys.filter((_, i) => parts[i].some((row) => row.includes(null)) && parts[i].every((row) => row.every((v) => !v))));
+  const busiest = max ? grid.flatMap((row, r) => row.flatMap((v, c) => (v === max ? [`Busiest: ${DAYS[r]} ${hourName(c)}, ${fmtMeasure(m, v)}`] : []))).slice(0, 1) : [m === "cost" ? "Nothing priced" : "Nothing recorded"];
   const cell = (r: number, c: number) => {
     const v = grid[r][c], left = unpriced[r][c], f = max && v ? Math.sqrt(v / max) : 0;
     const box = { x: labW + c * (cw + gap), y: r * (ch + gap), width: cw, height: ch, rx: Math.min(4, cw / 3, ch / 3) };
@@ -225,7 +232,7 @@ export function HeatmapChart({ grid, unpriced, max, keys, parts, cells, m, look 
     <div className="chart">
       <div className="plot" ref={ref}>
         {w > 0 && H > 0 && (
-          <svg width={w} height={H} role="img" aria-label={`Recorded activity by weekday and hour, summed over the range${cells === "shade" ? "" : ", coloured by series"}`}>
+          <svg width={w} height={H} role="img" aria-label={spoken(`Recorded activity by weekday and hour, summed over the range${cells === "shade" ? "" : ", coloured by series"}`, busiest)}>
             {hatch.defs}
             {grid.map((row, r) => <g key={r}>{(ch + gap >= 12 || r % 2 === 0) && <text className="tick" x={0} y={r * (ch + gap) + ch / 2 + 4}>{DAYS[r]}</text>}{row.map((_, c) => cell(r, c))}</g>)}
             {[0, 6, 12, 18].map((hr) => <text key={hr} className="tick" x={labW + hr * (cw + gap)} y={H - 3}>{hourName(hr)}</text>)}
@@ -299,7 +306,7 @@ export function FlowChart({ of, m, look }: { of: (limit: number) => Flow; m: Ele
     <div className="chart">
       <div className="plot" ref={ref}>
         {w > 0 && H0 > 0 && (f.total > 0 || f.unpriced > 0) && (
-          <svg width={w} height={H0} role="img" aria-label="Token flow from projects to models">
+          <svg width={w} height={H0} role="group" aria-label="Token flow from projects to models">
             {f.unpriced > 0 && hatch.defs}
             {links.map((l) => (
               <path key={`${l.from}\u0000${l.to}\u0000${l.unpriced ? "u" : "p"}`} className={`link ${hot && hot !== l.from && hot !== l.to ? "dim" : ""}`} d={l.d}
@@ -309,13 +316,13 @@ export function FlowChart({ of, m, look }: { of: (limit: number) => Flow; m: Ele
             {[...L].map(([k, r]) => (
               <g key={k} onPointerEnter={() => setHot(k)} onPointerLeave={() => setHot(null)}>
                 {node(x0, r)}
-                {!look.hide && LY.has(k) && <text className="nlabel" x={x0 - 10} y={LY.get(k)} textAnchor="end" onClick={() => real(k) && pick("project", k)}><title>{`${name("project", k)}${r.unpriced ? ` · ${cellText(r.value || null, r.unpriced, (v) => fmtMeasure(m, v))}` : ""}`}</title>{isolate(LN.get(k)!)} <tspan className="faint">{suffix(r)}</tspan></text>}
+                {!look.hide && LY.has(k) && <text className="nlabel" x={x0 - 10} y={LY.get(k)} textAnchor="end" {...press(name("project", k), real(k) ? () => pick("project", k) : undefined)}><title>{`${name("project", k)}${r.unpriced ? ` · ${cellText(r.value || null, r.unpriced, (v) => fmtMeasure(m, v))}` : ""}`}</title>{isolate(LN.get(k)!)} <tspan className="faint">{suffix(r)}</tspan></text>}
               </g>
             ))}
             {[...R].map(([k, r]) => (
               <g key={k} onPointerEnter={() => setHot(k)} onPointerLeave={() => setHot(null)}>
                 {node(x1, r, color("model", k))}
-                {!look.hide && RY.has(k) && <text className="nlabel" x={x1 + nodeW + 10} y={RY.get(k)} onClick={() => real(k) && pick("model", k)}><title>{`${name("model", k)}${r.unpriced ? ` · ${cellText(r.value || null, r.unpriced, (v) => fmtMeasure(m, v))}` : ""}`}</title>{isolate(RN.get(k)!)} <tspan className="faint">{suffix(r)}</tspan></text>}
+                {!look.hide && RY.has(k) && <text className="nlabel" x={x1 + nodeW + 10} y={RY.get(k)} {...press(name("model", k), real(k) ? () => pick("model", k) : undefined)}><title>{`${name("model", k)}${r.unpriced ? ` · ${cellText(r.value || null, r.unpriced, (v) => fmtMeasure(m, v))}` : ""}`}</title>{isolate(RN.get(k)!)} <tspan className="faint">{suffix(r)}</tspan></text>}
               </g>
             ))}
           </svg>
@@ -376,7 +383,7 @@ export function DuelChart({ d, m, look, range, avg }: { d: Duel; m: ElementMeasu
       <div className="plot" ref={ref}>
         {w > 0 && H > 0 && n > 0 && (
           <svg width={w} height={H} onPointerMove={onMove} onPointerLeave={() => { setHover(null); tip.hide(); }} role="img"
-            aria-label={`Each line's share of ${MEASURE_WORDS[m]} per ${d.hourly ? "hour" : "day"}${view.averaged ? ", averaged over 7 days" : ""}, with the days new models first appear${cut > 0 ? `. ${missing}: not compared there` : ""}`}>
+            aria-label={`Each line's share of ${MEASURE_WORDS[m]} per ${d.hourly ? "hour" : "day"}${view.averaged ? ", averaged over 7 days" : ""}, with the days new models first appear. Latest: ${ends.map((l) => `${name(g, l.k)} ${ratio(l.sh[l.last]!)}`).join(", ")}${cut > 0 ? `. ${missing}: not compared there` : ""}.`}>
             {(plotH >= 90 ? [0, 0.25, 0.5, 0.75, 1] : [0, 0.5, 1]).map((f) => <g key={f}><line className={f === 0.5 ? "half" : f ? "grid" : "axis"} x1={padL} x2={w - padR} y1={Y(f)} y2={Y(f)} /><text className="tick" x={padL - 5} y={Y(f) + 4} textAnchor="end">{pct(f)}</text></g>)}
             {cut > 0 && <>{hatch.defs}<rect x={padL} y={padT} width={X(cut) - padL} height={plotH} fill={hatch.fill} opacity={0.3} />{missing!.length * 6.4 + 12 <= X(cut) - padL && <text className="tick halo" x={padL + 6} y={Y(0.62)}>{missing}</text>}</>}
             {marks.map((k) => (
@@ -421,14 +428,12 @@ export function BarsChart({ parts: top, more, whole, fmt, look, sub }: { parts: 
   const labW = look.hide ? 0 : Math.min(190, Math.max(...parts.map((p) => textPx(label(p)) + 12)), w * 0.45), cut = clipAll(parts.map(label), labW - 6);
   // The longest scale at which every bar still leaves room for its own value.
   const scale = Math.max(0, Math.min(...parts.flatMap((p) => (p.key === OTHER || !p.value ? [] : [(w - labW - 12 - 6.6 * text(p).length) / (p.value / max)]))));
-  const open = (p: Part) => (p.key === OTHER && more ? () => { tip.hide(); setAll(true); } : real(p.key) ? () => pick(g, p.key) : undefined);
-  /** A clickable SVG label that a keyboard can reach and press. */
-  const press = (act: () => void) => ({ role: "button", tabIndex: 0, onClick: act, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(); } } });
+  const open = (p: Part) => (p.key === OTHER && more ? () => { tip.hide(); setAll(true); } : real(p.key) && !whole ? () => pick(g, p.key) : undefined);
   return (
     <div className="chart">
       <div className="plot" ref={ref} style={everything ? { overflowY: "auto" } : undefined}>
         {w > 0 && H > 0 && (
-          <svg width={w} height={Math.max(H, rows * rowH)} role="img" aria-label={everything ? `Ranking, all ${parts.length} largest first` : "Ranking, largest first"}>
+          <svg width={w} height={Math.max(H, rows * rowH)} role="group" aria-label={everything ? `Ranking, all ${parts.length} largest first` : "Ranking, largest first"}>
             {hatch.defs}
             {parts.map((p, i) => {
               const y = i * rowH, bh = Math.min(18, rowH * 0.6), bw = p.value == null ? 2.5 * bh : Math.max(2, Math.min(w, scale) * (p.value / max));
@@ -436,8 +441,8 @@ export function BarsChart({ parts: top, more, whole, fmt, look, sub }: { parts: 
               return (
                 <g key={p.key} onPointerMove={(e) => tip.show(e, <><div className="tt">{label(p)}</div><div className="tr">Value<b>{text(p)}</b></div>{folded && more && <div className="tr">Click to list every one</div>}{sub && <div className="tr">{sub(p.key)}</div>}</>)} onPointerLeave={tip.hide}>
                   {folded && more
-                    ? <text className="rlabel rmore" x={0} y={y + rowH / 2 + 4} {...press(open(p)!)}>{look.hide ? `${label(p)}  ${text(p)}` : cut[i]}</text>
-                    : !look.hide && <text className="rlabel" x={0} y={y + rowH / 2 + 4} onClick={open(p)}>{cut[i]}</text>}
+                    ? <text className="rlabel rmore" x={0} y={y + rowH / 2 + 4} {...press(label(p), open(p))}>{look.hide ? `${label(p)}  ${text(p)}` : cut[i]}</text>
+                    : !look.hide && <text className="rlabel" x={0} y={y + rowH / 2 + 4} {...press(label(p), open(p))}>{cut[i]}</text>}
                   {folded
                     ? !look.hide && <text className="tick num" x={labW} y={y + rowH / 2 + 4}>{text(p)}</text>
                     : <>
@@ -447,7 +452,7 @@ export function BarsChart({ parts: top, more, whole, fmt, look, sub }: { parts: 
                 </g>
               );
             })}
-            {everything && <text className="rlabel rmore" x={0} y={parts.length * rowH + rowH / 2 + 4} {...press(() => { tip.hide(); setAll(false); })}>Show the top {named} only</text>}
+            {everything && <text className="rlabel rmore" x={0} y={parts.length * rowH + rowH / 2 + 4} {...press(`Show the top ${named} only`, () => { tip.hide(); setAll(false); })}>Show the top {named} only</text>}
           </svg>
         )}
       </div>

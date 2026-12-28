@@ -2,14 +2,14 @@
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { flow, parts, table, totals } from "../src/shared/dashdata";
+import { costMix, duel, flow, heat, parts, table, totals } from "../src/shared/dashdata";
 import { fmtTokens, period } from "../src/shared/query";
 import type { ModelPrice, UsageRecord } from "../src/shared/types";
 import { box } from "./sized";
 
 vi.mock("react", async (real) => (await import("./sized")).sized(await real()));
 (globalThis as any).window = { toolstat: {} };
-const { BarsChart, FlowChart, fmtMeasure, Kpis, TableChart, TimeChart } = await import("../src/renderer/src/dash/charts");
+const { BarsChart, CostMixChart, DuelChart, FlowChart, fmtMeasure, HeatmapChart, Kpis, TableChart, TimeChart } = await import("../src/renderer/src/dash/charts");
 const { cellText, noteText } = await import("../src/renderer/src/dash/unpriced");
 
 beforeEach(() => { process.env.TZ = "UTC"; box.w = 700; box.h = 250; });
@@ -45,6 +45,31 @@ describe("a cost flow with models that have no price", () => {
   });
   it("names each of a few", () => {
     expect(flow([...priced, rec("unpriced1", "/p0", 5), rec("unpriced2", "/p0", 5)], "cost", price, 3).right.map((x) => x.key)).toEqual(["d", "c", "b", "__other", "unpriced1", "unpriced2"]);
+  });
+});
+
+describe("without a mouse", () => {
+  const buttons = (h: string) => [...h.matchAll(/<text class="[rn]label"[^>]*role="button"[^>]*tabindex="0"[^>]*aria-label="([^"]+)"/g)].map((m) => m[1]);
+  const recs = [rec("opus", "/p/one", 3e6), rec("sonnet", "/p/a-name-far-too-long-to-fit-beside-its-own-bar", 1e6), rec("opus", null, 5e5)];
+  it("every name a click narrows to is a button Tab reaches, with its whole name", () => {
+    const bars = html(createElement(BarsChart, { parts: parts(recs, "project", "total", price, 10), fmt: fmtTokens, look }));
+    expect(buttons(bars)).toEqual(["/p/one", "/p/a-name-far-too-long-to-fit-beside-its-own-bar"]);
+    expect(buttons(flowOf(recs))).toEqual(["/p/one", "/p/a-name-far-too-long-to-fit-beside-its-own-bar", "opus", "sonnet"]);
+    for (const h of [bars, flowOf(recs)]) expect(h, "an image would hide its buttons").not.toContain('role="img"');
+  });
+  it("cost by token type has nothing to press", () => {
+    expect(html(createElement(CostMixChart, { m: costMix(recs, price), look }))).not.toContain('role="button"');
+  });
+  it("a chart over time, the heatmap and head to head say their figures", () => {
+    const NOW = Date.parse("2026-10-20T12:30:00Z"), P = period("7d", "day", NOW), week = (...v: number[]) => [...v, ...Array(7 - v.length).fill(0)];
+    const time = (more: object, share = false) => /aria-label="([^"]+)"><g|aria-label="([^"]+)"/.exec(html(createElement(TimeChart, { data: { P, range: "30d", keys: ["opus", "sonnet"], vals: [week(2e6, 1e6), week(1e6)], ...more }, share, fmt: fmtTokens, look, aria: "Usage over time" })))![0];
+    expect(time({})).toContain("Usage over time. opus 3M, sonnet 1M.");
+    expect(time({}, true)).toContain("Usage over time. opus 75%, sonnet 25%.");
+    expect(time({ down: [week(5e5), week()] })).toContain("Usage over time. opus 3M read and 500K written, sonnet 1M read and 0 written.");
+    const used = [rec("opus", "/p", 5e6), { ...rec("sonnet", "/p", 1e6), ts: 1 + 36e5 }];
+    expect(html(createElement(HeatmapChart, { ...heat(used, "total", price), cells: "layers", m: "total", look }))).toContain("Busiest: Thu 12 AM, 5M.");
+    const d = duel([rec("a", "/p", 3), rec("b", "/p", 1)].map((r) => ({ ...r, ts: NOW })), { tools: [], models: [], projects: [] }, "24h", NOW, "model", "total", price, 6)!;
+    expect(html(createElement(DuelChart, { d, m: "total", look, range: "24h", avg: "day" }))).toContain("Latest: a 75%, b 25%.");
   });
 });
 

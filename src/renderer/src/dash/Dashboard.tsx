@@ -316,7 +316,8 @@ const WIDTH_LABEL: Record<ElWidth, string> = { 3: "¼", 4: "⅓", 6: "½", 8: "�
 function WidgetMenu({ e, range, first, last, onChange, onMove, onRemove, pin, limitTools }: { e: DashElement; range: DashRange; first: boolean; last: boolean; onChange: (p: Partial<DashElement>) => void; onMove: (by: -1 | 1) => void; onRemove: () => void; pin: () => void; limitTools: LimitToolId[] }) {
   const { groups, measures } = ELEMENTS[e.kind];
   const ref = useRef<HTMLDetailsElement>(null);
-  const close = () => { if (ref.current) ref.current.open = false; };
+  // A key press counts no clicks. It closes the menu it stands in, so the focus goes to the menu's own button, not off the page.
+  const close = (ev: React.MouseEvent) => { const menu = ref.current; if (!menu) return; menu.open = false; if (!ev.detail) menu.querySelector("summary")?.focus(); };
   return (
     <details className="menu wmenu" ref={ref}>
       <summary className="ib" aria-label="Widget options" title="Options">{Icon.more}</summary>
@@ -331,8 +332,8 @@ function WidgetMenu({ e, range, first, last, onChange, onMove, onRemove, pin, li
         <label className="mrow check"><input type="checkbox" checked={e.hideNames} onChange={() => onChange({ hideNames: !e.hideNames })} />Hide names: colours only</label>
         <label className="mrow check"><input type="checkbox" checked={!!e.pinned} onChange={pin} />Pin to the current selection</label>
         <hr />
-        <button disabled={first} onClick={() => { onMove(-1); close(); }}>Move earlier</button>
-        <button disabled={last} onClick={() => { onMove(1); close(); }}>Move later</button>
+        <button disabled={first} onClick={(ev) => { onMove(-1); close(ev); }}>Move earlier</button>
+        <button disabled={last} onClick={(ev) => { onMove(1); close(ev); }}>Move later</button>
         <button className="danger" onClick={onRemove}>Remove</button>
       </div>
     </details>
