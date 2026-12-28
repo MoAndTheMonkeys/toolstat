@@ -4,12 +4,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { period } from "../src/shared/query";
 import type { DashRange } from "../src/shared/types";
 
-// No layout under Node: a chart's measured box starts at a drawable size so its SVG renders.
-vi.mock("react", async (real) => {
-  const React = await real<typeof import("react")>();
-  const useState = ((init: unknown) => React.useState(init && typeof init === "object" && "w" in init && "h" in init && (init as { w: number }).w === 0 ? { w: 444, h: 226 } : init)) as typeof React.useState;
-  return { ...React, default: { ...React, useState }, useState };
-});
+vi.mock("react", async (real) => (await import("./sized")).sized(await real()));
 (globalThis as any).window = { toolstat: {} };
 const { joinHours, TimeChart } = await import("../src/renderer/src/dash/charts");
 

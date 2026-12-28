@@ -19,8 +19,10 @@ export interface Look { g: GroupDim; name: Namer; color: Colorer; pick: Pick; hi
 
 export const fmtMeasure = (m: ElementMeasure, v: number) => (m === "cost" ? fmtUSD(v) : fmtTokens(v));
 const pct = (v: number) => `${Math.round(v * 100)}%`;
-/** A share small enough to round to 0% still shows: 0.4%, 2.6%, 13%. */
-const ratio = (v: number) => (v > 0 && v < 0.1 ? `${(v * 100).toFixed(1)}%` : pct(v));
+/** A share to a tenth, never rounded away to nothing or up to everything: <0.1%, 2.6%, >99.9%. */
+const tenths = (v: number) => (v > 0 && v < 0.0005 ? "<0.1%" : v > 0.9995 && v < 1 ? ">99.9%" : `${(v * 100).toFixed(1)}%`);
+/** The same, whole where a tenth says no more: 0.4%, 2.6%, 13%, 99.7%. */
+const ratio = (v: number) => ((v > 0 && v < 0.1) || (v >= 0.995 && v < 1) ? tenths(v) : pct(v));
 const real = (k: string) => k !== OTHER && k !== UNATTRIBUTED;
 
 const UNPRICED_HATCH = "repeating-linear-gradient(135deg, var(--muted) 0 1.5px, transparent 1.5px 4px)";
@@ -285,7 +287,7 @@ export function FlowChart({ of, m, look }: { of: (limit: number) => Flow; m: Ele
     }
     return out;
   });
-  const share = (v: number) => (f.total ? pct(v / f.total) : "");
+  const share = (v: number) => (f.total ? ratio(v / f.total) : "");
   const suffix = (r: { value: number }) => (r.value ? share(r.value) : "Unpriced");
   const LINE = 15;
   const labelYs = (M: Map<string, { y: number; t: number }>) => { const ks = [...M.keys()]; const ys = spread(ks.map((k) => M.get(k)!.y + M.get(k)!.t / 2), LINE, H); return new Map(ks.flatMap((k, j) => (j && ys[j] - ys[j - 1] < LINE - 1 ? [] : [[k, ys[j] + 4] as const]))); };
@@ -586,7 +588,7 @@ export function TableChart({ rows, g, look }: { rows: TableRow[]; g: GroupDim; l
               <td className="r num c-size">{r.typical == null ? none("This tool records whole turns or sessions, not single responses", "Not recorded") : <>{fmtTokens(r.typical)}<span className="faint">, {fmtTokens(r.large)}</span></>}</td>
               <td className="r num">{r.cost == null ? none("These responses use a model with no public price", "Unpriced") : <>{fmtUSD(r.cost)}{r.unpriced > 0 && <span className="faint" title={leftOut(r.unpriced)}> + {r.unpriced.toLocaleString()} unpriced</span>}</>}</td>
               <td className="r num c-resp">{r.responses.toLocaleString()}</td>
-              <td className="c-share"><span className="share"><i style={{ width: `${Math.max(1, r.share * 100)}%`, background: color(g, r.key) }} /></span><span className="faint num"> {(r.share * 100).toFixed(1)}%</span></td>
+              <td className="c-share"><span className="share"><i style={{ width: `${Math.max(1, r.share * 100)}%`, background: color(g, r.key) }} /></span><span className="faint num"> {tenths(r.share)}</span></td>
             </tr>
           ))}
         </tbody>
