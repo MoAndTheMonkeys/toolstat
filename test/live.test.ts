@@ -189,6 +189,25 @@ describe("polling between walks", () => {
 });
 
 describe("the first read", () => {
+  it("keeps the saved count and first day in step with replies when closed during a read", async () => {
+    const root = tmp(), dir = join(root, "projects"), path = join(root, "h.db");
+    mkdirSync(dir);
+    for (let i = 0; i < 12; i++) writeFileSync(join(dir, i + ".jsonl"), line("m" + i, 1));
+    let closed = false;
+    const svc = new HistoryService(new HistoryDb(path), () => src(dir), (_change, status) => {
+      if (!closed && status.filesDone === 10) { closed = true; svc.close(); }
+    });
+    await svc.rescan();
+    expect(closed).toBe(true);
+    const next = new HistoryService(new HistoryDb(path), () => src(dir), () => {});
+    try {
+      await next.rescan();
+      expect(next.merged().size).toBe(12);
+      expect(next.count).toBe(12);
+      expect(next.status.earliest.claude).toBe(Date.parse("2026-10-21T09:00:00Z"));
+    } finally { next.close(); }
+  });
+
   it("a file made while it runs shows within seconds", async () => {
     const dir = join(tmp(), "projects");
     mkdirSync(dir);

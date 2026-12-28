@@ -61,6 +61,7 @@ export class HistoryService {
    * only when that later read has finished, so its caller sees files changed after the earlier read began.
    */
   rescan(quick = false): Promise<void> {
+    if (this.closed) return Promise.resolve();
     if (!quick) this.wantFull = true;
     if (this.running) return (this.queued ??= this.running.then(() => { this.queued = null; return this.rescan(true); }));
     // A live read covers only the files seen growing; any full request made meanwhile wins.
@@ -234,7 +235,11 @@ export class HistoryService {
   /** Save what was read since the last save. */
   flush(): void {
     this.lastSave = performance.now();
-    try { this.db.save(); }
+    try {
+      // Quitting can land between a batch of files and the next update that counts their replies.
+      if (this.closed && this.status.scanning) this.db.change();
+      this.db.save();
+    }
     catch (e) {
       this.lastRead = { ...this.lastRead, saveError: e instanceof Error ? e.message : String(e) };
       try { this.db.revert(); } catch { /* the next start sets a damaged store aside */ }
