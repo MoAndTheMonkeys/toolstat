@@ -208,7 +208,7 @@ export function normalizeHubClaude(body: unknown): LimitState {
   const model_scoped = (Array.isArray(limits) ? limits : [])
     .filter((r) => r?.kind === "weekly_scoped" && typeof r.scope?.model?.display_name === "string")
     .map((r) => ({ display_name: r.scope.model.display_name, utilization: r.percent, resets_at: r.resets_at }));
-  return normalizeClaudeReport({ rate_limits: { ...named, model_scoped } }, true);
+  return normalizeClaudeReport({ rate_limits: model_scoped.length ? { ...named, model_scoped } : named }, true);
 }
 
 /** ChatGPT's usage page, read as Codex's own rate-limit snapshot. */

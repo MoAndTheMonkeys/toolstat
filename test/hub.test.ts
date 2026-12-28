@@ -46,6 +46,10 @@ function fakeHub(reply: (s: Sent) => { status: number; json: unknown } | Error) 
 const windows = (s: LimitState) => (s.kind === "rows" ? s.windows.map((w) => [w.id, w.usedPercent]) : s);
 
 describe("hub usage pages read as the direct route's windows", () => {
+  it("keeps named Claude model windows when the hub sends no limits array", () => {
+    const state = normalizeHubClaude({ five_hour: { utilization: 25 }, model_scoped: [{ display_name: "Fable", utilization: 72 }] });
+    expect(windows(state)).toEqual([["session:0", 25], ["weekly_scoped:Fable", 72]]);
+  });
   it("Claude: session, weekly and weekly Fable, with the same ids the direct route uses, and no credits row for credits never turned on", () => {
     const s = normalizeHubClaude(fixture("claude.json").body);
     expect(windows(s)).toEqual([["session:0", 10], ["weekly_all:1", 20], ["weekly_scoped:Fable", 10]]);
