@@ -9,6 +9,7 @@ export interface SafeStorageLike {
   getSelectedStorageBackend?(): string;
   encryptString(plain: string): Buffer;
   decryptString(enc: Buffer): string;
+  decryptStringAsync(enc: Buffer): Promise<{ result: string }>;
 }
 
 export const HUB_KEY_FILE = "hub-key.json";
@@ -37,11 +38,16 @@ export class KeyStore {
 
   has(url: string): boolean { return !!this.read()[url]; }
 
-  /** The key for main-process use only. null when absent or it can't be decrypted. */
-  get(url: string): string | null {
+  /**
+   * The key for main-process use only. null when absent or it can't be decrypted. After an update macOS can ask for the
+   * person's password first, and `decryptString` would hold the whole app until then, its window still empty. Elsewhere
+   * nothing asks, and on KDE `decryptStringAsync` can't open a key that `encryptString` stored (electron/electron#55760).
+   */
+  async get(url: string): Promise<string | null> {
     const s = this.read()[url];
     if (!s) return null;
-    try { return this.ss.decryptString(Buffer.from(s.enc, "base64")); } catch { return null; }
+    const enc = Buffer.from(s.enc, "base64");
+    try { return this.platform === "darwin" ? (await this.ss.decryptStringAsync(enc)).result : this.ss.decryptString(enc); } catch { return null; }
   }
 
   /** Every change to the file runs here, one at a time, reading the file afresh, so no change overwrites another. */

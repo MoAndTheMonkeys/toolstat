@@ -46,8 +46,8 @@ export class HubConnection {
   /** Connected, with no list yet in this run: saved readings of its accounts are still wanted. */
   get unlisted(): boolean { return !!this.o.url() && !this.check.checkedAt; }
 
-  private hub(): Hub | null {
-    const url = this.o.url(), key = url ? this.o.keys.get(url) : null;
+  private async hub(): Promise<Hub | null> {
+    const url = this.o.url(), key = url ? await this.o.keys.get(url) : null;
     return url && key ? { url, key } : null;
   }
 
@@ -78,7 +78,8 @@ export class HubConnection {
 
   /** The hub's account list: an account removed or switched off there stops being read; a failed list keeps the last one. */
   private async sync(): Promise<void> {
-    const gen = ++this.gen, hub = this.hub();
+    const gen = ++this.gen, hub = await this.hub();
+    if (gen !== this.gen) return; // connected or removed while macOS asked for a password
     if (!hub) return this.set([], { checkedAt: null, error: this.o.url() ? "This computer can't read the saved hub key. Replace it." : null });
     try {
       const entries = await listHubAccounts(hub, this.o.fetch);
@@ -89,9 +90,9 @@ export class HubConnection {
     }
   }
 
-  read(source: LimitSourceId, signal?: AbortSignal): Promise<{ state: LimitState; account?: LimitReading["account"] }> {
-    const a = this.entries.find((e) => e.source === source), hub = this.hub();
-    return a && hub && hub.url === this.listedUrl ? readHubAccount(hub, a, this.o.hashKey(), signal, this.o.fetch) : Promise.resolve({ state: { kind: "error", detail: "Toolstat isn't connected to the hub." } });
+  async read(source: LimitSourceId, signal?: AbortSignal): Promise<{ state: LimitState; account?: LimitReading["account"] }> {
+    const hub = await this.hub(), a = this.entries.find((e) => e.source === source);
+    return a && hub && hub.url === this.listedUrl ? readHubAccount(hub, a, this.o.hashKey(), signal, this.o.fetch) : { state: { kind: "error", detail: "Toolstat isn't connected to the hub." } };
   }
 
   private serial<T>(fn: () => Promise<T>): Promise<T> {

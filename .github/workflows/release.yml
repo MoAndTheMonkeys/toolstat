@@ -75,6 +75,7 @@ jobs:
           node scripts/release/check-built.mjs app/Toolstat.app
           node .claude/skills/verify-toolstat/drive.mjs launch --run release --app app/Toolstat.app/Contents/MacOS/Toolstat
           node .claude/skills/verify-toolstat/drive.mjs stop --run release
+          scripts/verify/mac-password.sh app/Toolstat.app
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: build-${{ matrix.os }}

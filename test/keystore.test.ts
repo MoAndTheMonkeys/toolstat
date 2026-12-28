@@ -2,20 +2,15 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { HUB_KEY_FILE, KeyStore, protectionOf, redact, type SafeStorageLike } from "../src/main/accounts/keystore";
+import { HUB_KEY_FILE, KeyStore, protectionOf, redact } from "../src/main/accounts/keystore";
 import { JsonStore } from "../src/main/store";
+import { fakeSafeStorage } from "./safe-storage";
 
-const fakeSS = (backend = "gnome_libsecret", available = true): SafeStorageLike => ({
-  isEncryptionAvailable: () => available,
-  getSelectedStorageBackend: () => backend,
-  encryptString: (s) => Buffer.from([...Buffer.from(s)].map((b) => b ^ 0x5a)),
-  decryptString: (b) => Buffer.from([...b].map((x) => x ^ 0x5a)).toString(),
-});
 const KEY = "mgmt-0123456789abcdefSECRET9f2a";
 const [A, B, C] = ["https://a.example", "https://b.example", "https://c.example"];
 const ok = async () => ({ ok: true });
 const bad = async () => ({ ok: false });
-const fresh = (ss = fakeSS()) => { const dir = mkdtempSync(join(tmpdir(), "toolstat-keys-")); return { dir, ks: new KeyStore(new JsonStore(dir), ss, "linux") }; };
+const fresh = (ss = fakeSafeStorage()) => { const dir = mkdtempSync(join(tmpdir(), "toolstat-keys-")); return { dir, ks: new KeyStore(new JsonStore(dir), ss, "linux") }; };
 
 describe("key store", () => {
   it("a damaged entry cannot block the account page or expose more than the key suffix", async () => {
@@ -27,14 +22,14 @@ describe("key store", () => {
     expect(ks.has(C)).toBe(false);
   });
   it("refuses basic_text, unknown and unavailable encryption", () => {
-    expect(protectionOf(fakeSS("basic_text"), "linux").ok).toBe(false);
-    expect(protectionOf(fakeSS("unknown"), "linux").ok).toBe(false);
-    expect(protectionOf(fakeSS("gnome_libsecret", false), "linux").ok).toBe(false);
-    expect(protectionOf(fakeSS("kwallet6"), "linux").ok).toBe(true);
+    expect(protectionOf(fakeSafeStorage("basic_text"), "linux").ok).toBe(false);
+    expect(protectionOf(fakeSafeStorage("unknown"), "linux").ok).toBe(false);
+    expect(protectionOf(fakeSafeStorage("gnome_libsecret", false), "linux").ok).toBe(false);
+    expect(protectionOf(fakeSafeStorage("kwallet6"), "linux").ok).toBe(true);
   });
 
   it("does not store anything when protection is missing", async () => {
-    const { dir, ks } = fresh(fakeSS("basic_text"));
+    const { dir, ks } = fresh(fakeSafeStorage("basic_text"));
     const r = await ks.save(A, KEY, ok);
     expect(r.stored).toBe(false);
     expect(r.result).toBeNull(); // not even validated: no network call with an unstorable key
@@ -46,7 +41,7 @@ describe("key store", () => {
     expect((await ks.save(A, KEY, ok)).stored).toBe(true);
     const disk = readFileSync(join(dir, HUB_KEY_FILE), "utf8");
     expect(disk).not.toContain("SECRET");
-    expect(ks.get(A)).toBe(KEY);
+    expect(await ks.get(A)).toBe(KEY);
     expect(ks.list()).toEqual([{ url: A, last4: "9f2a" }]);
   });
 
@@ -55,7 +50,7 @@ describe("key store", () => {
     await ks.save(B, "mgmt-OLDKEY-1111", ok);
     const r = await ks.save(B, "mgmt-NEWKEY-2222", bad);
     expect(r.stored).toBe(false);
-    expect(ks.get(B)).toBe("mgmt-OLDKEY-1111");
+    expect(await ks.get(B)).toBe("mgmt-OLDKEY-1111");
   });
 
   it("removes a key", async () => {
@@ -63,7 +58,7 @@ describe("key store", () => {
     await ks.save(C, "mgmt-XYZ", ok);
     await ks.remove(C);
     expect(ks.has(C)).toBe(false);
-    expect(ks.get(C)).toBeNull();
+    expect(await ks.get(C)).toBeNull();
   });
 
   it("redacts the key from text", () => {
@@ -104,6 +99,6 @@ describe("concurrent and cancelled saves", () => {
     await ks.save(B, "second-key", ok, () => current === "second");
     releaseFirst();
     expect((await first).stored).toBe(false);
-    expect(ks.get(B)).toBe("second-key");
+    expect(await ks.get(B)).toBe("second-key");
   });
 });
