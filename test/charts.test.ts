@@ -39,6 +39,10 @@ describe("a cost flow with models that have no price", () => {
     expect(out.length).toBeGreaterThan(4);
     expect(Math.max(...out.map((x) => x.y + x.h))).toBeLessThanOrEqual(h);
   });
+  it("names those with the most responses", () => {
+    const recs = [...priced, ...Array.from({ length: 12 }, (_, i) => Array.from({ length: i + 1 }, () => rec(`unpriced${String.fromCharCode(97 + i)}`, "/p0", 5))).flat()];
+    expect(flow(recs, "cost", price, 6).right.map((x) => [x.key, x.unpriced])).toEqual([["d", 0], ["c", 0], ["b", 0], ["a", 0], ["__other", 45], ["unpricedl", 12], ["unpricedk", 11], ["unpricedj", 10]]);
+  });
   it("names each of a few", () => {
     expect(flow([...priced, rec("unpriced1", "/p0", 5), rec("unpriced2", "/p0", 5)], "cost", price, 3).right.map((x) => x.key)).toEqual(["d", "c", "b", "__other", "unpriced1", "unpriced2"]);
   });

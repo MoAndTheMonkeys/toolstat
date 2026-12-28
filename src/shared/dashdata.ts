@@ -222,9 +222,11 @@ export function heat(recs: UsageRecord[], m: ElementMeasure, price: Price, g: Gr
 function unfoldUnpriced(r: { keys: string[]; cells: Map<string, Cell> }, most: number) {
   const other = r.cells.get(OTHER), whole = (k: string) => k !== OTHER && cellValue(r.cells.get(k)!) === null, count = (k: string) => r.cells.get(k)!.unknown;
   if (!other) return r;
-  const out = [...r.cells.keys()].filter((k) => whole(k) && !r.keys.includes(k)).sort((a, b) => count(b) - count(a) || (a < b ? -1 : 1)).slice(0, Math.max(0, most - r.keys.filter(whole).length));
-  for (const k of out) other.unknown -= r.cells.get(k)!.unknown;
-  return { keys: [...r.keys, ...out], cells: r.cells };
+  const kept = r.keys.filter((k) => !whole(k)), named = r.keys.filter(whole);
+  const out = [...r.cells.keys()].filter(whole).sort((a, b) => count(b) - count(a) || (a < b ? -1 : 1)).slice(0, Math.max(most, named.length));
+  for (const k of named) other.unknown += count(k);
+  for (const k of out) other.unknown -= count(k);
+  return { keys: [...kept, ...out], cells: r.cells };
 }
 
 /** `value` is the priced part and `unpriced` counts the responses left out; a wholly unpriced node has value 0. */
