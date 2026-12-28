@@ -8,7 +8,7 @@ import { duelView, foldParts, type Burn, type CostMix, type Duel, type DuelMark,
 import { fmtClock, fmtCount, fmtDayShort, fmtTokens, fmtUSD, OTHER, UNATTRIBUTED, type Period } from "@shared/query";
 import type { DashRange } from "@shared/types";
 import { ProjectIcon } from "../icons";
-import { clip, clipAll, edgeAnchor, gapLine, niceTicks, sparkBars, spread, textPx } from "./labels";
+import { clip, clipAll, edgeAnchor, gapLine, niceTicks, sparkBars, spread, textPx, tipPlace } from "./labels";
 import { cellText, costComparable, noteText, responses, unpricedOnly } from "./unpriced";
 
 export type Namer = (g: GroupDim, key: string) => string;
@@ -55,7 +55,7 @@ function useTip() {
   const [tip, setTip] = useState<Tip | null>(null);
   const show = (e: React.PointerEvent, body: ReactNode) => setTip({ x: e.clientX, y: e.clientY, body });
   // On the page itself: inside a scaled-down dashboard a fixed tooltip would be scaled and moved too.
-  const node = tip && createPortal(<div className="ctip" role="tooltip" style={{ left: Math.min(tip.x + 14, window.innerWidth - 270), top: Math.min(tip.y + 14, window.innerHeight - 160) }}>{tip.body}</div>, document.body);
+  const node = tip && createPortal(<div className="ctip" role="tooltip" style={tipPlace(tip.x, tip.y, window.innerWidth, window.innerHeight)}>{tip.body}</div>, document.body);
   return { show, hide: () => setTip(null), node };
 }
 

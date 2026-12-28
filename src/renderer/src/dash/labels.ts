@@ -28,6 +28,10 @@ export function clipAll(texts: string[], px: number): string[] {
   return texts.map((t, i) => (cut[i] === t || times.get(cut[i]) === 1 ? cut[i] : `${fitting([...t], room(px) / 2).join("")}…${fitting([...t].reverse(), room(px) / 2).reverse().join("")}`));
 }
 
+/** Where a hover box goes: right of the pointer and below it, and on the other side near the window's right edge or in its lower half, so a long one is never cut off. */
+export const tipPlace = (x: number, y: number, W: number, H: number): { left?: number; right?: number; top?: number; bottom?: number } =>
+  ({ ...(x > W - 300 ? { right: W - x + 14 } : { left: x + 14 }), ...(y > H / 2 ? { bottom: H - y + 14 } : { top: y + 14 }) });
+
 /** Zero up to the first round step past `max`, with about `want` steps between: 0, 2M, 4M, 6M. */
 export function niceTicks(max: number, want: number): number[] {
   if (!(max > 0)) return [0, 1];
