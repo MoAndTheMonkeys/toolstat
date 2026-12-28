@@ -78,6 +78,8 @@ export class HistoryDb {
       const check = this.sql.prepare("pragma quick_check(1)").get()!.quick_check;
       if (check !== "ok") throw new Damaged(String(check));
       if (kept && !this.sql.prepare("select 1 from sqlite_master where name = 'meta'").get()) throw new Damaged("no history in it");
+      // After a downgrade, use the in-memory fallback before changing tables this reader may not understand.
+      if (kept && Number(this.sql.prepare("select v from meta where k = 'reader'").get()?.v) > READER_VERSION) throw new Error("history saved by a newer Toolstat");
       this.sql.exec(SCHEMA + INDEX);
       this.load();
       if (kept && !this.all("select 1 from meta where k = 'reader'").length) throw new Damaged("never saved");
