@@ -262,7 +262,7 @@ function createWindow(): void {
   if (ws.maximized) win.maximize();
   if (ws.fullScreen) win.setFullScreen(true);
   win.on("page-title-updated", (e) => e.preventDefault());
-  win.on("focus", () => void history.poll());
+  win.on("focus", () => { if (reading) void history.poll(); });
   touched = false;
   win.on("focus", lookNow);
   win.on("blur", () => { touched = true; poller.look({ focused: false }); });
@@ -309,8 +309,22 @@ async function findNew(): Promise<void> {
   const late = TOOL_IDS.filter((t) => tools[t]?.found === false && seenTool(t).found);
   if (late.length) { await discoverTools(late); askNew(late); }
 }
+/** A page in a covered window draws nothing and never says so. */
+const SHOWN_AT_LATEST_MS = 10e3;
+/**
+ * The first read of the history starts once the page has drawn what was saved: on a slow disk it holds this process for
+ * many seconds, and the window would stay empty for as long. Until then nothing else reads the history either.
+ */
+let reading = false;
+function startReading(): void {
+  if (reading) return;
+  reading = true;
+  void history.start(); // live: a new response shows within seconds
+}
+ipcMain.on("app:shown", startReading);
 ipcMain.handle("app:snapshot", async (): Promise<WireSnapshot> => {
   await offerNewFolders();
+  if (!reading) setTimeout(startReading, SHOWN_AT_LATEST_MS).unref();
   return toWire(snapshot()) as WireSnapshot;
 });
 ipcMain.handle("app:refreshLimits", async (_e, source?: LimitSourceId) => {
@@ -322,6 +336,7 @@ ipcMain.handle("app:refreshLimits", async (_e, source?: LimitSourceId) => {
   return poller.refresh(t);
 });
 ipcMain.handle("app:rescan", async () => {
+  startReading();
   const missing = TOOL_IDS.filter((id) => !tools[id]?.found);
   if (settings.folders) await discoverTools();
   else { for (const t of TOOL_IDS) tools[t] = seenTool(t); send({ tools, folderCandidates: folderCandidates() }); }
@@ -332,6 +347,7 @@ ipcMain.handle("app:rescan", async () => {
 // One settings change at a time, each applied to the latest saved settings.
 let settingsQueue: Promise<unknown> = Promise.resolve();
 ipcMain.handle("app:setSettings", (_e, patch: Partial<Settings>) => {
+  startReading(); // the person has pressed something, so the page is there
   const run = settingsQueue.then(() => applySettings(patch));
   settingsQueue = run.catch(() => {});
   return run;
@@ -359,7 +375,7 @@ async function applySettings(patch: Partial<Settings>): Promise<Settings> {
   send({ settings });
   // New or removed folders: read again now.
   if (foldersChanged) {
-    void history.restart();
+    if (reading) void history.restart();
     readSignIns();
   } else if (hiddenChanged) poller.setSources(sources());
   return settings;
@@ -497,12 +513,11 @@ app.whenReady().then(() => {
   applyTheme();
   createWindow();
   begin();
-  void history.start(); // live: a new response shows within seconds
-  setInterval(() => void history.poll(), 60e3).unref();
+  setInterval(() => { if (reading) void history.poll(); }, 60e3).unref();
   setInterval(lookNow, 60e3);
   powerMonitor.on("lock-screen", () => poller.look({ locked: true }));
   powerMonitor.on("unlock-screen", () => { poller.look({ locked: false }); lookNow(); });
-  powerMonitor.on("resume", () => { poller.reschedule(); void history.rescan(); });
+  powerMonitor.on("resume", () => { poller.reschedule(); if (reading) void history.rescan(); });
 });
 
 // Quit only after running limit checks are cancelled and their tool processes have ended.

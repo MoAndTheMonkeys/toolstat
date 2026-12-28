@@ -16,9 +16,15 @@ export const ask = <T>(channel: string, ...a: unknown[]) => handlers.get(channel
 export const quitApp = () => new Promise<void>((done) => { quit = done; appEvents.get("before-quit")!({ preventDefault() {} }); });
 
 const on = () => {};
-class BrowserWindow { webContents = { send: (c: string, p: WirePatch) => { if (c === "app:update") sent.push(p); }, on, once: on, setWindowOpenHandler: on }; on = on; loadFile = async () => {}; loadURL = async () => {}; isDestroyed = () => false; isFullScreen = () => false; isFocused = () => false; isMinimized = () => false; }
+type Listener = (...a: unknown[]) => void;
+/** Something the app listens to, and a test makes happen. */
+class Source { private readonly heard: [string, Listener][] = []; on = (e: string, f: Listener) => { this.heard.push([e, f]); }; once = this.on; happen = (e: string, ...a: unknown[]) => { for (const [n, f] of this.heard) if (n === e) f({ preventDefault: on }, ...a); }; }
+class WebContents extends Source { send = (c: string, p: WirePatch) => { if (c === "app:update") sent.push(p); }; setWindowOpenHandler = on; }
+class BrowserWindow extends Source { constructor() { super(); windows.push(this); } webContents = new WebContents(); loadFile = async () => {}; loadURL = async () => {}; isDestroyed = () => false; isFullScreen = () => false; isFocused = () => false; isMinimized = () => false; }
+/** Every window the app opened. */
+export const windows: BrowserWindow[] = [];
 export const electron = {
   BrowserWindow, app: { setName: on, setPath: (n: string, p: string) => paths.set(n, p), getPath: (n: string) => paths.get(n), requestSingleInstanceLock: () => true, getVersion: () => "0", isPackaged: false, isReady: () => true, whenReady: () => Promise.resolve(), setLoginItemSettings: (s: unknown) => loginItems.push(s), quit: () => quit(), on: (e: string, f: never) => appEvents.set(e, f) },
-  ipcMain: { handle: (c: string, f: Handler) => handlers.set(c, f), on }, crashReporter: { start: on }, Menu: { setApplicationMenu: on, buildFromTemplate: on }, nativeTheme: { shouldUseDarkColors: true, on }, powerMonitor: { on },
+  ipcMain: { handle: (c: string, f: Handler) => handlers.set(c, f), on: (c: string, f: Handler) => handlers.set(c, f) }, crashReporter: { start: on }, Menu: { setApplicationMenu: on, buildFromTemplate: on }, nativeTheme: { shouldUseDarkColors: true, on }, powerMonitor: { on },
   safeStorage: { isEncryptionAvailable: () => false, isAsyncEncryptionAvailable: async () => false, getSelectedStorageBackend: () => "basic_text" }, screen: { getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1000, height: 1000 } }) }, dialog: {}, clipboard: {}, shell: {},
 };

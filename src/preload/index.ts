@@ -2,7 +2,12 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 import type { ToolstatApi, WirePatch } from "@shared/types";
 
 const api: ToolstatApi = {
-  getSnapshot: () => ipcRenderer.invoke("app:snapshot"),
+  getSnapshot: async () => {
+    const snapshot = await ipcRenderer.invoke("app:snapshot");
+    // Two frames on, the page has drawn it, and the main process may start its first read of the history.
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => ipcRenderer.send("app:shown"))));
+    return snapshot;
+  },
   refreshLimits: (tool) => ipcRenderer.invoke("app:refreshLimits", tool),
   rescan: () => ipcRenderer.invoke("app:rescan"),
   setSettings: (patch) => ipcRenderer.invoke("app:setSettings", patch),
