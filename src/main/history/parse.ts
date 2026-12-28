@@ -10,7 +10,7 @@ export interface KeyedRecord extends UsageRecord {
   copied?: true;
 }
 
-const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
+const num = (v: unknown): number | null => (typeof v === "number" && v >= 0 && v <= Number.MAX_SAFE_INTEGER ? v : null);
 const str = (v: unknown): string | null => (typeof v === "string" && v.length > 0 ? v : null);
 const time = (v: unknown): number | null => {
   if (typeof v !== "string") return null;
@@ -98,7 +98,7 @@ function splitIncluded(input: number | null, output: number | null, readRaw: num
  */
 export function parseClaudeLine(line: string, c: ParseCounters): KeyedRecord | null {
   // Cheap filter before JSON.parse: most lines (requests, attachments, user turns) are not usage.
-  if (!line.includes('"type":"assistant"')) return null;
+  if (!/"type"\s*:\s*"assistant"/.test(line)) return null;
   const d = json(line, c);
   if (d?.type !== "assistant") return null;
   c.version = version(d.version) ?? c.version;
@@ -162,7 +162,7 @@ export interface CodexState {
   sessionId: string | null;
   /** The conversation a fork or subagent belongs to (`session_id` of the first header), shared by every copy of its turns. */
   rootId: string | null;
-  /** Seen token_usage_record lines; when present, token_count events are not used. */
+  /** Seen a usable token_usage_record; when present, token_count events are not used. */
   hasUsageRecords: boolean;
   /** Last cumulative total from token_count, to skip repeats in the fallback path. */
   lastCumulative: number | null;
@@ -213,9 +213,9 @@ export function parseCodexLine(line: string, s: CodexState, c: ParseCounters): K
   }
   const ts = time(d.timestamp);
   if (d.type === "token_usage_record") {
-    s.hasUsageRecords = true;
     const usage = codexUsage(p.usage);
     if (ts == null || !usage) return incomplete(c);
+    s.hasUsageRecords = true;
     const turn = str(p.turn_id) ? s.turns[p.turn_id] : undefined;
     return {
       turnId: str(p.turn_id) ?? undefined,
@@ -232,9 +232,9 @@ export function parseCodexLine(line: string, s: CodexState, c: ParseCounters): K
     if (s.hasUsageRecords || !p.info) return null;
     const cum = num(p.info.total_token_usage?.total_tokens);
     if (cum != null && cum === s.lastCumulative) return null; // repeated report, no new usage
-    s.lastCumulative = cum;
     const usage = codexUsage(p.info.last_token_usage);
     if (ts == null || !usage) return incomplete(c);
+    s.lastCumulative = cum;
     s.fallbackSeq++;
     return {
       // A fork copies its parent's turns with new stamps but the same counts: the conversation, running total and the turn's own counts name a turn in every copy.
@@ -299,7 +299,7 @@ export function parseGrokLine(line: string, project: string | null, c: ParseCoun
   const up = d?.params?.update;
   if (up?.sessionUpdate !== "turn_completed") return [];
   const id = str(d.params?._meta?.eventId) ?? str(d?._meta?.eventId);
-  const ts = num(d.params?._meta?.agentTimestampMs) ?? num(d?._meta?.agentTimestampMs) ?? (num(d.timestamp) == null ? null : d.timestamp * 1000);
+  const ts = num(d.params?._meta?.agentTimestampMs) ?? num(d?._meta?.agentTimestampMs) ?? (num(d.timestamp) == null ? null : num(d.timestamp * 1000));
   const byModel: Record<string, any> = up.usage?.modelUsage && typeof up.usage.modelUsage === "object" ? up.usage.modelUsage : {};
   if (!id || ts == null || !Object.keys(byModel).length) return incomplete(c) ?? [];
   const out: KeyedRecord[] = [];
@@ -324,7 +324,7 @@ export function grokProject(sessionsChild: string): string | null {
  * inputCacheRead and inputCacheCreation are separate categories. The format is Kimi's own.
  */
 export function parseKimiLine(line: string, session: string, project: string | null, c: ParseCounters): KeyedRecord | null {
-  if (!line.includes('"usage.record"') || !line.includes('"usageScope":"turn"')) return null;
+  if (!line.includes('"usage.record"') || !/"usageScope"\s*:\s*"turn"/.test(line)) return null;
   const d = json(line, c);
   if (d?.type !== "usage.record" || d.usageScope !== "turn") return null;
   const u = d.usage;
@@ -375,7 +375,7 @@ function piUsage(d: any): { usage: any; model: string | null } | null {
  * no usage. The format is Pi's own, not a published contract.
  */
 export function parsePiLine(line: string, s: PiState, c: ParseCounters): KeyedRecord | null {
-  if (!line.includes('"type":"session"') && !line.includes('"usage"') && !line.includes('"role":"assistant"')) return null;
+  if (!line.includes('"usage"') && !/"type"\s*:\s*"session"|"role"\s*:\s*"assistant"/.test(line)) return null;
   const d = json(line, c);
   if (d?.type === "session") {
     s.project = str(d.cwd) ?? s.project ?? null;

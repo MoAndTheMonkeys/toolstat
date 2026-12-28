@@ -28,7 +28,7 @@ export function mergeWhole(files: Record<string, RawFile>): Map<string, UsageRec
       if (!f.gone) current.add(r.key);
       else if (current.has(r.key)) continue;
       const prev = byKey.get(r.key);
-      byKey.set(r.key, !prev ? r : r.tool === "claude" || r.tool === "pi" ? preferCopy(prev, r) : prev);
+      byKey.set(r.key, !prev || (r.tool === "codex" && r.ts < prev.ts) ? r : r.tool === "claude" || r.tool === "pi" ? preferCopy(prev, r) : prev);
     }
   }
   return new Map(Array.from(byKey, ([k, { key: _k, turnId: _t, copied: _c, ...rest }]) => [k, rest]));

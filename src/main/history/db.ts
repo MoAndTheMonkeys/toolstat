@@ -34,7 +34,7 @@ const sameRecord = (a: UsageRecord, b: UsageRecord) => FIELDS.every((f) => a[f] 
 /** A record as the page has it. */
 const plain = ({ key: _key, turnId: _turn, copied: _copied, ...r }: KeyedRecord): UsageRecord => r;
 
-/** Claude writes a response once per content block and Pi's forks copy theirs: the fullest copy counts. Other tools' first copy does. */
+/** Claude writes a response once per content block and Pi's forks copy theirs: the fullest copy counts. */
 const byFullest = (tool: ToolId) => tool === "claude" || tool === "pi";
 
 export const noEarliest = () => Object.fromEntries(TOOL_IDS.map((t) => [t, null])) as Record<ToolId, number | null>;
@@ -78,6 +78,8 @@ export class HistoryDb {
       const check = this.sql.prepare("pragma quick_check(1)").get()!.quick_check;
       if (check !== "ok") throw new Damaged(String(check));
       if (kept && !this.sql.prepare("select 1 from sqlite_master where name = 'meta'").get()) throw new Damaged("no history in it");
+      // After a downgrade, use the in-memory fallback before changing tables this reader may not understand.
+      if (kept && Number(this.sql.prepare("select v from meta where k = 'reader'").get()?.v) > READER_VERSION) throw new Error("history saved by a newer Toolstat");
       this.sql.exec(SCHEMA + INDEX);
       this.load();
       if (kept && !this.all("select 1 from meta where k = 'reader'").length) throw new Damaged("never saved");
@@ -120,11 +122,18 @@ export class HistoryDb {
     this.unsaved.clear();
     return true;
   }
-  /** Go back to what was last saved. */
-  revert(): void {
+  /** Go back to what was last saved, correcting the keys the page saw before the rollback. */
+  revert(sent?: ReadonlyMap<string, boolean>): RecordChange {
     if (this.sql.isTransaction) this.sql.exec("rollback");
     this.open = false;
     this.load();
+    const correction: RecordChange = { added: [], changed: [], removed: [] };
+    if (sent) for (const [key, visible] of sent) {
+      const saved = this.count ? this.record(key) : null;
+      if (saved) (visible ? correction.changed : correction.added).push([key, saved]);
+      else if (visible) correction.removed.push(key);
+    }
+    return correction;
   }
   close(): void { this.sql.close(); }
   /** Save a store being built, empty or not, all of it in its one file. */
@@ -269,6 +278,8 @@ export class HistoryDb {
       const r = this.resolve(c.path, c.r);
       if (!best) best = r;
       else if (byFullest(r.tool)) best = preferCopy(best, r);
+      // A Codex fork can stamp a replay with the fork's date and workspace.
+      else if (r.tool === "codex" && r.ts < best.ts) best = r;
     }
     return best && plain(best);
   }

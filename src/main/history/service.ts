@@ -36,6 +36,8 @@ export class HistoryService {
   private running: Promise<void> | null = null;
   // Gaps are timed on the monotonic clock: the wall clock can be set back.
   private lastSave = -Infinity;
+  /** Keys sent since the last save, and whether the page still shows them. */
+  private sent = new Map<string, boolean>();
   private closed = false;
   /** The one follow-up read queued behind a running read; every request made meanwhile waits for it. */
   private queued: Promise<void> | null = null;
@@ -61,6 +63,7 @@ export class HistoryService {
    * only when that later read has finished, so its caller sees files changed after the earlier read began.
    */
   rescan(quick = false): Promise<void> {
+    if (this.closed) return Promise.resolve();
     if (!quick) this.wantFull = true;
     if (this.running) return (this.queued ??= this.running.then(() => { this.queued = null; return this.rescan(true); }));
     // A live read covers only the files seen growing; any full request made meanwhile wins.
@@ -72,10 +75,9 @@ export class HistoryService {
       if (this.closed) return;
       const error = e instanceof Error ? e.message : String(e);
       // The store could not be read or written: go back to what it last saved, and read the rest again later.
-      try { this.db.revert(); this.lastWalk = -Infinity; } catch { /* the next start sets a damaged store aside */ }
       this.status = { ...this.status, scanning: false, errors: [error] };
       this.lastRead = { change: NO_CHANGE, errors: [error] };
-      this.onChange(null, this.status);
+      this.revert();
     }).finally(() => { this.running = null; });
     return this.running;
   }
@@ -131,8 +133,8 @@ export class HistoryService {
   }
 
   /** Note a file for the next live read when its size or time moved. */
-  private seen(path: string, tool: ToolId, st: { size: number; mtimeMs: number }): boolean {
-    const old = this.db.files[path], moved = !old || old.size !== st.size || old.mtimeMs !== st.mtimeMs;
+  private seen(path: string, tool: ToolId, st: Awaited<ReturnType<typeof statPath>>): boolean {
+    const old = this.db.files[path], moved = !old || old.size !== st.size || old.mtimeMs !== st.mtimeMs || old.ctimeMs !== st.ctimeMs || old.ino !== st.ino;
     if (moved) this.pending.set(path, tool);
     return moved;
   }
@@ -194,6 +196,9 @@ export class HistoryService {
     let pushed = performance.now();
     const push = () => {
       const c = this.db.change();
+      for (const [k] of c.added) this.sent.set(k, true);
+      for (const [k] of c.changed) this.sent.set(k, true);
+      for (const k of c.removed) this.sent.set(k, false);
       change.added += c.added.length; change.changed += c.changed.length; change.removed += c.removed.length;
       this.status = { ...this.status, earliest: { ...this.db.earliest } };
       return c.added.length + c.changed.length + c.removed.length ? c : null;
@@ -231,14 +236,29 @@ export class HistoryService {
     return Object.fromEntries(sources.map((s, i) => [folderKey({ kind: s.tool, path: s.dir }), counts[i]]));
   }
 
+  private revert(): void {
+    this.lastWalk = -Infinity;
+    let correction: RecordChange | null = null;
+    try {
+      correction = this.db.revert(this.sent);
+      this.sent.clear();
+      this.status = { ...this.status, earliest: { ...this.db.earliest }, skippedLines: skippedLines(this.db), health: readHealth(this.db), perFolder: this.perFolder() };
+    } catch { /* the next start sets a damaged store aside */ }
+    this.onChange(correction, this.status);
+  }
+
   /** Save what was read since the last save. */
   flush(): void {
     this.lastSave = performance.now();
-    try { this.db.save(); }
+    try {
+      // Quitting can land between a batch of files and the next update that counts their replies.
+      if (this.closed && this.status.scanning) this.db.change();
+      this.db.save();
+      this.sent.clear();
+    }
     catch (e) {
       this.lastRead = { ...this.lastRead, saveError: e instanceof Error ? e.message : String(e) };
-      try { this.db.revert(); } catch { /* the next start sets a damaged store aside */ }
-      this.lastWalk = -Infinity;
+      if (!this.closed) this.revert();
     }
   }
   /** Save and let go of the store, when the app quits. */

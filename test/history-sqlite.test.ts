@@ -40,6 +40,19 @@ function hermesDb(dir: string) {
 }
 
 describe("SQLite history (OpenCode and Hermes Agent)", () => {
+  it("leaves closed databases without new log or shared memory files", () => {
+    const dir = tmp();
+    opencodeDb(dir).close();
+    hermesDb(dir).close();
+    for (const [tool, file] of [["opencode", "opencode.db"], ["hermes", "state.db"]] as const) {
+      const path = join(dir, file);
+      const beside = () => ["-wal", "-shm"].filter((s) => existsSync(path + s));
+      expect(beside()).toEqual([]);
+      expect(readDb(tool, path).records.length).toBeGreaterThan(0);
+      expect(beside()).toEqual([]);
+    }
+  });
+
   it("OpenCode: one record per assistant or compaction row, input kept as reported, reasoning added to output", () => {
     const d = tmp(); opencodeDb(d).close();
     const { records, skipped } = readDb("opencode", join(d, "opencode.db"));
@@ -52,6 +65,33 @@ describe("SQLite history (OpenCode and Hermes Agent)", () => {
     expect(JSON.stringify(records)).not.toMatch(/private|secret|sk-should/);
   });
 
+  it("skips an out-of-range integer without losing other OpenCode replies", () => {
+    const dir = tmp(), db = opencodeDb(dir);
+    db.exec("update session_message set data = json_set(data, '$.tokens.output', 1152921504606846976) where id = 'm3'");
+    db.close();
+    const { records, skipped } = readDb("opencode", join(dir, "opencode.db"));
+    expect(records.map((r) => r.key)).toEqual(["opencode:m1", "opencode:m6"]);
+    expect(skipped).toBe(2);
+  });
+
+  it("skips a Hermes time that overflows when converted to milliseconds", () => {
+    const dir = tmp(), db = hermesDb(dir);
+    db.exec("update session_model_usage set last_seen = 1000000000000000 where task = ''");
+    db.close();
+    const { records, skipped } = readDb("hermes", join(dir, "state.db"));
+    expect(records.map((r) => r.input)).toEqual([40]);
+    expect(skipped).toBe(1);
+  });
+
+  it("skips a broken OpenCode message and keeps reading the others", () => {
+    const dir = tmp(), db = opencodeDb(dir);
+    db.exec("update session_message set data = '{' where id = 'm3'");
+    db.close();
+    const { records, skipped, rows } = readDb("opencode", join(dir, "opencode.db"));
+    expect(records.map((r) => r.key)).toEqual(["opencode:m1", "opencode:m6"]);
+    expect([skipped, rows]).toEqual([2, 4]);
+  });
+
   it("Hermes: one record per session, model and task, at its last call, output as reported", () => {
     const d = tmp(); hermesDb(d).close();
     const { records } = readDb("hermes", join(d, "state.db"));
@@ -60,6 +100,24 @@ describe("SQLite history (OpenCode and Hermes Agent)", () => {
       [1792000010000, "claude-opus-5-5", "C:\\work", 40, 0, 0, 5],
     ]);
     expect(new Set(records.map((r) => r.key)).size).toBe(2);
+  });
+
+  it("does not freeze on an exclusive lock and reads the new figures after it clears", async () => {
+    const dir = tmp(), writer = opencodeDb(dir), db = new HistoryDb();
+    const src: Source = { tool: "opencode", dir, match: () => true, db: "opencode.db" };
+    try {
+      writer.exec("pragma journal_mode=delete");
+      await scan([src], db);
+      writer.exec("begin exclusive; update session_message set data = json_set(data, '$.tokens.input', 99) where id = 'm1'");
+      const start = performance.now();
+      const blocked = await scan([src], db, undefined, { now: 0 });
+      expect(performance.now() - start).toBeLessThan(1000);
+      expect(blocked.errors).toEqual(["OpenCode database: locked by another program"]);
+      expect(db.merged().get(keyId("opencode:m1"))?.input).toBe(900);
+      writer.exec("commit");
+      await scan([src], db, undefined, { now: 700_000 });
+      expect(db.merged().get(keyId("opencode:m1"))?.input).toBe(99);
+    } finally { writer.close(); db.close(); }
   });
 
   it("a scan reads the database once, and reads it again when a row lands in its write-ahead log", async () => {

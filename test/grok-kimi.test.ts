@@ -35,6 +35,13 @@ describe("Grok history lines", () => {
     expect(rs[0].input + rs[0].cacheRead! + rs[0].cacheWrite! + rs[0].output).toBe(95000 + 700);
   });
 
+  it("skips a time that overflows when converted to milliseconds", () => {
+    const d = JSON.parse(grokTurn("s1-3", 1000, { m: usage(2, 1, 0) }));
+    delete d.params._meta.agentTimestampMs;
+    d.timestamp = 10 ** 15;
+    expect(parseGrokLine(JSON.stringify(d), null, newCounters())).toEqual([]);
+  });
+
   it("other updates are not usage, and a turn without models counts as incomplete", () => {
     const c = newCounters();
     expect(parseGrokLine(JSON.stringify({ params: { update: { sessionUpdate: "agent_message_chunk" } } }), null, c)).toEqual([]);
@@ -64,6 +71,37 @@ describe("Kimi Code history lines", () => {
 });
 
 describe("Grok and Kimi folders", () => {
+  it("leaves Kimi state outside the allowed folder alone", async () => {
+    const session = tmp(), agent = join(session, "agents", "main");
+    mkdirSync(agent, { recursive: true });
+    writeFileSync(join(session, "state.json"), JSON.stringify({ cwd: "/outside" }));
+    writeFileSync(join(agent, "wire.jsonl"), kimiUse(1000, 2, 3, 4) + "\n");
+    const db = new HistoryDb();
+    await scan(sourcesFor([{ path: agent, kind: "kimi", enabled: true }]), db);
+    expect([...db.merged().values()]).toMatchObject([{ project: null }]);
+    const first = new HistoryDb();
+    await scan(sourcesFor([{ path: session, kind: "kimi", enabled: true }]), first);
+    expect(first.change().added[0][1].project).toBe("/outside");
+    await scan(sourcesFor([{ path: agent, kind: "kimi", enabled: true }]), first);
+    expect(first.change().changed.map(([, r]) => r.project)).toEqual([null]);
+    first.close();
+    db.close();
+  });
+
+  it("finds the Kimi project once its state finishes writing, even without a new reply", async () => {
+    const session = tmp(), agent = join(session, "agents", "main"), state = join(session, "state.json");
+    mkdirSync(agent, { recursive: true });
+    writeFileSync(state, '{"cwd":');
+    writeFileSync(join(agent, "wire.jsonl"), kimiUse(1000, 2, 3, 4) + "\n");
+    const db = new HistoryDb(), sources = sourcesFor([{ path: session, kind: "kimi", enabled: true }]);
+    await scan(sources, db);
+    expect(db.change().added[0][1].project).toBeNull();
+    writeFileSync(state, JSON.stringify({ cwd: "/work/garden" }));
+    await scan(sources, db);
+    expect(db.change().changed.map(([, r]) => r.project)).toEqual(["/work/garden"]);
+    db.close();
+  });
+
   it("a scan files each session under its working folder and counts each response once", async () => {
     const grok = join(tmp(), "sessions"), kimi = join(tmp(), "sessions");
     const gs = join(grok, encodeURIComponent("F:\\Code\\app"), "01a1");

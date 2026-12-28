@@ -9,8 +9,8 @@
 // in a temp folder, through the real scan(), readLines(), parsers and HistoryDb. Then SAMPLES longer seeded
 // random sequences. "Fresh" is checked twice: against a new store that reads the files once, and against
 // reference.ts, which merges every copy in one pass without the store.
-// Assumption: a write changes the file's size or its modified time (the reader skips files where neither
-// changed). Each write here moves a fake clock forward with utimes, so that assumption always holds.
+// Assumption: a write changes the file's size, modified time or change time. Each write advances the modified
+// time with utimes, except a rewrite that preserves it on a filesystem that reports a new change time.
 // After every live and full read it also checks what the page keeps from the changes the store reports, sent through
 // toWire() and fromWire(): it must equal the store's whole merged history. Each change must hold exactly the added,
 // changed and removed responses between the two histories, and the count and each tool's earliest response must match it.
@@ -18,7 +18,7 @@
 // must leave the same files and history.
 //
 // Run: pnpm verify:history   (TS_FV_DEPTH, TS_FV_SAMPLES, TS_FV_LEN and TS_FV_SEED change the bound)
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -93,6 +93,19 @@ const GROUPS: Record<string, Record<string, Script>> = {
       codex("turn_context", { turn_id: "t2", model: "gpt-6-luna", cwd: "F:\\Code\\proj-d" }),
     ] },
   },
+  "Preserved modified time": {
+    restored: { tool: "claude", rel: "claude/p/restored.jsonl", lines: [claude("m1", "r1", 1001), claude("m2", "r2", 1002)] },
+  },
+  "Codex forks": {
+    original: { tool: "codex", rel: "codex/rollout-original.jsonl", lines: [
+      codex("session_meta", { id: "original", cwd: "/work/books" }),
+      codex("event_msg", { type: "token_count", info: { total_token_usage: cu(1100, 1000, 1010), last_token_usage: cu(1100, 1000, 1010) } }),
+    ] },
+    fork: { tool: "codex", rel: "codex/rollout-fork.jsonl", lines: [
+      codex("session_meta", { id: "child", session_id: "original", forked_from_id: "original", cwd: "/work/music" }, "2026-10-19T10:00:00Z"),
+      codex("event_msg", { type: "token_count", info: { total_token_usage: cu(1100, 1000, 1010), last_token_usage: cu(1100, 1000, 1010) } }, "2026-10-19T10:00:00Z"),
+    ] },
+  },
   // Claude Code files sessions under projects/<start folder encoded>/ and a session's subagents in a folder below it.
   "Claude Code session folders": {
     claudeMain: { tool: "claude", rel: "claude/projects/f--code-proj-e/s9.jsonl", lines: [claude("msg_7", "req_7", 1007, "F:\\Code\\proj-e"), claude("msg_8", "req_8", 1008, "F:\\Code\\proj-e\\sub")] },
@@ -109,15 +122,19 @@ const GROUPS: Record<string, Record<string, Script>> = {
     kimiMain: { tool: "kimi", rel: "kimi/wd_app/session_x/agents/main/wire.jsonl", lines: [kimiUse("main", 1790000010000, 2001), kimiUse("main", 1790000020000, 2002), kimiUse("main", 1790000030000, 4003, "session")] },
     kimiAgent: { tool: "kimi", rel: "kimi/wd_app/session_x/agents/agent-0/wire.jsonl", lines: [kimiUse("agent-0", 1790000010000, 2004), kimiUse("agent-0", 1790000040000, 2005)] },
   },
+  "Kimi state written late": {
+    kimiLate: { tool: "kimi", rel: "kimi/wd_app/session_late/agents/main/wire.jsonl", lines: [kimiUse("main", 1790000010000, 2001), kimiUse("main", 1790000020000, 2002)] },
+  },
   Pi: {
     piMain: { tool: "pi", rel: "pi/--F--Code-pi-app--/2026-12-08T09-00-00-000Z_s1.jsonl", lines: [piHead("F:\\Code\\pi-app", "2026-12-08T09:00:00.000Z"), piReply("p1", "2026-12-08T09:00:15.000Z", 1001), piTool("t1", "2026-12-08T09:00:20.000Z", 1005), piReply("p2", "2026-12-08T09:01:00.000Z", 1002)] },
     piFork: { tool: "pi", rel: "pi/--F--Code--/2026-12-08T09-20-00-000Z_s2.jsonl", lines: [piHead("F:\\Code", "2026-12-08T09:20:00.000Z", "s1.jsonl"), piReply("p1", "2026-12-08T09:00:15.000Z", 1001), piTool("t1", "2026-12-08T09:00:20.000Z", 1005), piReply("p3", "2026-12-08T10:00:00.000Z", 1003)] },
   },
 };
 
-type Op = { kind: "append" | "half" | "rewrite" | "truncate" | "delete" | "live"; file: string } | { kind: "full" };
+type Op = { kind: "append" | "half" | "rewrite" | "truncate" | "delete" | "live" | "state"; file: string } | { kind: "full" };
 const opsOf = (files: string[]): Op[] => [
   ...files.flatMap((file) => (["append", "half", "rewrite", "truncate", "delete", "live"] as const).map((kind) => ({ kind, file }))),
+  ...(files.includes("kimiLate") ? [{ kind: "state" as const, file: "kimiLate" }] : []),
   { kind: "full" },
 ];
 const show = (o: Op) => (o.kind === "full" ? "full read" : `${o.kind} ${o.file}`);
@@ -191,6 +208,12 @@ class World {
   async apply(o: Op, trace: Op[]): Promise<void> {
     if (o.kind === "full") return this.read(trace);
     const p = this.path(o.file), s = (this.state[o.file] ??= { written: 0, half: false }), lines = this.scripts[o.file].lines;
+    if (o.kind === "state") {
+      const session = join(this.root, "kimi/wd_app/session_late");
+      mkdirSync(session, { recursive: true });
+      writeFileSync(join(session, "state.json"), JSON.stringify({ cwd: "/work/garden" }));
+      return;
+    }
     // The watcher saw the file change: a live read of just that file, as HistoryService.rescan(true) does.
     if (o.kind === "live") return existsSync(p) ? this.read(trace, { quick: true, paths: [{ path: p, tool: this.scripts[o.file].tool }] }) : undefined;
     if (o.kind === "append" || o.kind === "half") {
@@ -216,7 +239,12 @@ class World {
       const [key, found] = ['"output_tokens":', '"outputTokens":', '"output":'].map((k) => [k, done.lastIndexOf(k)] as const).reduce((a, b) => (b[1] > a[1] ? b : a));
       if (found < 0) return;
       const at = found + key.length + 3;
+      const before = o.file === "restored" ? statSync(p) : null;
       writeFileSync(p, text.slice(0, at) + String((Number(text[at]) + 1) % 10) + text.slice(at + 1));
+      if (before) {
+        utimesSync(p, before.mtimeMs / 1000, before.mtimeMs / 1000);
+        if (statSync(p).ctimeMs !== before.ctimeMs) return;
+      }
       this.touch(o.file);
       return;
     }
