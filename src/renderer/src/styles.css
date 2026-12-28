@@ -276,7 +276,7 @@
   .chart .link:hover { fill-opacity: .62; }
   .chart .link.dim { fill-opacity: .06; }
   .chart .node { fill: var(--text); }
-  .clegend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 12px; color: var(--muted); flex: none; max-height: 62px; overflow: hidden; }
+  .clegend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 12px; color: var(--muted); flex: none; max-height: 62px; overflow: hidden auto; scrollbar-width: thin; }
   .el.h3 .clegend { max-height: none; }
   .lchip { display: inline-flex; align-items: center; gap: 6px; transition: opacity .3s; }
   .lchip.off { opacity: .4; }

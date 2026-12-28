@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { TOOL_IDS } from "../src/shared/types";
 import { APART, difference, familyColor, familyOf, forTheme, lineShade, modelShades, projectColor, shade, type Family } from "../src/shared/colors";
 
 const names = (family: Family, ...models: string[]) => models.map((m): [string, Family] => [m, family]);
@@ -66,4 +67,14 @@ describe("fixed colours", () => {
     expect(forTheme("#F9C784", "light")).not.toBe("#F9C784");
     expect(forTheme("#2F5BD8", "light")).toBe("#2F5BD8");
   });
+});
+
+it("gives every tool a colour of its own", () => {
+  const near = TOOL_IDS.flatMap((a, i) => TOOL_IDS.slice(i + 1).map((b) => [a, b, difference(familyColor(a), familyColor(b))] as const)).filter(([, , d]) => d < APART - 0.2);
+  expect(near).toEqual([]);
+});
+
+it("does not take a maker from letters inside another model's name", () => {
+  for (const model of ["qwen-turbo2", "solar-pro-3"]) expect(familyOf(model), model).toBe("unknown");
+  for (const model of ["gpt-6-sol", "o3-mini", "openai/o4"]) expect(familyOf(model), model).toBe("codex");
 });

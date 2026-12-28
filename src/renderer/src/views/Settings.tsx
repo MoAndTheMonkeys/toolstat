@@ -5,7 +5,7 @@ import { DB_TOOLS, formatChangedText, INTERVAL_PRESETS, sourceHealth, TOOL_IDS, 
 import { hasLimits, TOOLS } from "@shared/tool-table";
 import { rescanMessage } from "@shared/refresh";
 import { hideWindows, limitHidden, limitSwitches, readState, sameAccount } from "@shared/limit-rows";
-import { fmtDate } from "@shared/query";
+import { fmtCount, fmtDate } from "@shared/query";
 import { api } from "../app-state";
 import { Glyph, KEY } from "../ui";
 import { HubSettings } from "../accounts";
@@ -61,7 +61,7 @@ function LimitRows({ groups, hidden, save }: { groups: ReturnType<typeof limitSw
 
 function changeDetail(c: FormatChange): string {
   if (c.kind === "unknown") return `Records of a type it doesn't know: ${c.types.join(", ")}.`;
-  if (c.kind === "skipped") return `${c.skipped.toLocaleString()} of its newest ${c.lines.toLocaleString()} lines couldn't be read.`;
+  if (c.kind === "skipped") return `${fmtCount(c.skipped)} of its newest ${fmtCount(c.lines)} lines couldn't be read.`;
   if (c.kind === "schema") return `Its database has no ${c.missing}.`;
   if (c.kind === "unreadable") return "Its database couldn't be opened or read. Toolstat tries again at every read.";
   return c.fields.length ? `Its limits reply had these fields: ${c.fields.join(", ")}.` : "Its limits reply had a shape Toolstat doesn't know.";
@@ -70,7 +70,7 @@ function changeDetail(c: FormatChange): string {
 /** A tool's history and format state, with what stopped reading. */
 function FormatState({ h, toast }: { h: SourceHealth; toast: (m: string) => void }) {
   const rows = DB_TOOLS.has(h.tool) ? "rows" : "lines";
-  const read = h.history && <><br />{`Newest ${h.history.lines.toLocaleString()} ${rows} read`}{h.history.skipped > 0 ? `, ${h.history.skipped.toLocaleString()} skipped` : ""}.</>;
+  const read = h.history && <><br />{`Newest ${fmtCount(h.history.lines)} ${rows} read`}{h.history.skipped > 0 ? `, ${fmtCount(h.history.skipped)} skipped` : ""}.</>;
   if (!h.changed) return read ?? null;
   return <>
     {read}
@@ -242,7 +242,7 @@ export function SettingsView({ snap, toast, rescan, name, color }: { snap: AppSn
         <div><div className="t">Folders Toolstat may read</div><div className="d">Only ticked folders are read. Unticking one removes its usage from the dashboards; the files themselves are never changed.</div></div>
         <FolderList folders={folders} setFolders={setFolders} candidates={snap.folderCandidates} counts={foldersEdited ? undefined : snap.history.perFolder} scanning={snap.history.scanning} />
         <div className="dact" style={{ marginTop: 4 }}>
-          <span className="faint">{snap.history.scanning ? `Reading ${snap.history.filesDone.toLocaleString()} of ${snap.history.filesTotal.toLocaleString()} files…` : foldersEdited ? "Save to read the changed folders." : ""}</span>
+          <span className="faint">{snap.history.scanning ? `Reading ${fmtCount(snap.history.filesDone)} of ${fmtCount(snap.history.filesTotal)} files…` : foldersEdited ? "Save to read the changed folders." : ""}</span>
           <button className="btn ghost" disabled={rescanning || snap.history.scanning || foldersEdited} title={foldersEdited ? "Save first: a read covers the saved folders" : undefined} onClick={async () => {
             setRescanning(true);
             const r = await rescan().finally(() => setRescanning(false));
@@ -258,8 +258,8 @@ export function SettingsView({ snap, toast, rescan, name, color }: { snap: AppSn
         {TOOL_IDS.map(tool)}
         <div className="srow">
           <div><div className="t">History</div><div className="d">
-            {snap.history.scanning ? `Reading ${snap.history.filesDone} of ${snap.history.filesTotal} files…` : snap.history.lastScanAt ? `${snap.records.length.toLocaleString()} model responses from ${snap.history.filesTotal} files. Checked for new usage every minute.` : "Not read yet."}
-            {snap.history.skippedLines > 0 && ` ${snap.history.skippedLines} unreadable lines skipped.`}
+            {snap.history.scanning ? `Reading ${fmtCount(snap.history.filesDone)} of ${fmtCount(snap.history.filesTotal)} files…` : snap.history.lastScanAt ? `${fmtCount(snap.records.length)} model responses from ${fmtCount(snap.history.filesTotal)} files. Checked for new usage every minute.` : "Not read yet."}
+            {snap.history.skippedLines > 0 && ` ${fmtCount(snap.history.skippedLines)} unreadable lines skipped.`}
             {snap.history.errors.length > 0 && ` Some files could not be read: ${snap.history.errors[0]}`}
           </div></div>
           <button className="btn" disabled={rescanning} onClick={async () => {

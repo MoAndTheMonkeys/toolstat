@@ -195,9 +195,12 @@ const REPLACED: Record<string, { kind: ElementKind; group?: GroupDim }> = {
 const BUILT: Record<string, ElementKind> = { bars: "bars", ring: "bars", area: "activity", line: "activity", table: "table" };
 const replaced = (e: any) => (e?.kind === "custom" ? { ...e, kind: Object.hasOwn(BUILT, e.form) ? BUILT[e.form] : "bars" } : Object.hasOwn(REPLACED, e?.kind) ? { ...e, ...REPLACED[e.kind] } : e);
 
+/** The charts one dashboard keeps. */
+export const MAX_CHARTS = 40;
+
 /** Every widget of a saved board; a replacement that would repeat a chart already on it shows each line's share instead. */
 function cleanElements(list: unknown, pageRange: DashRange): DashElement[] {
-  const saved: any[] = Array.isArray(list) ? list.slice(0, 40) : [];
+  const saved: any[] = Array.isArray(list) ? list.slice(0, MAX_CHARTS) : [];
   const out = saved.map((e) => ({ old: e, now: cleanElement(replaced(e), pageRange) })).filter((x): x is { old: any; now: DashElement } => !!x.now);
   const draws = (e: DashElement) => JSON.stringify([e.kind, e.range, e.group, e.measure, e.pinned]);
   return out.map(({ old, now }, i) => (now.kind === "activity" && old.kind !== now.kind && out.some((o, j) => j !== i && (j < i || o.old.kind === "activity") && draws(o.now) === draws(now)) ? { ...now, kind: "share" } : now));

@@ -6,7 +6,7 @@ import GridLayout from "react-grid-layout";
 import { createScaledStrategy, gridBounds, minMaxSize, verticalCompactor, type Compactor, type Layout, type LayoutConstraint, type LayoutItem } from "react-grid-layout/core";
 import "react-grid-layout/css/styles.css";
 import {
-  aboutOf, AVG_LABEL, CELLS_LABEL, duelHourly, ELEMENT_ORDER, ELEMENTS, GROUP_LABEL, HEIGHTS, MEASURE_LABEL, newElement, placeInOrder, RANGE_IDS, SECTIONS, WIDTHS,
+  aboutOf, AVG_LABEL, CELLS_LABEL, duelHourly, ELEMENT_ORDER, ELEMENTS, GROUP_LABEL, HEIGHTS, MAX_CHARTS, MEASURE_LABEL, newElement, placeInOrder, RANGE_IDS, SECTIONS, WIDTHS,
   type Dashboard, type DashElement, type DuelAvg, type ElementKind, type ElementMeasure, type HeatCells, type ElWidth, type GroupDim, type Scope,
 } from "@shared/dashboards";
 import { burn, costMix, duel, facets, flow, heat, inScope, parts, projectColors, readWritten, scopeOf, selectShared, series, spark, table, totals, unpricedModels, type Price } from "@shared/dashdata";
@@ -149,7 +149,7 @@ export function DashboardView(props: DashProps) {
           </div>
           <div className="grow" />
           <button className="btn" aria-pressed={panel} onClick={() => setPanel(!panel)}>{panel ? "Hide selection" : `Selection${scopeCount(d.scope) ? ` (${scopeCount(d.scope)})` : ""}`}</button>
-          <button className="btn primary" onClick={() => setLibrary(true)}>{Icon.plus} Add chart</button>
+          <button className="btn primary" disabled={d.elements.length >= MAX_CHARTS} title={d.elements.length >= MAX_CHARTS ? `A dashboard holds up to ${MAX_CHARTS} charts` : undefined} onClick={() => setLibrary(true)}>{Icon.plus} Add chart</button>
           <details className="menu">
             <summary className="btn ghost" aria-label="Dashboard actions">{Icon.more}</summary>
             <div className="menubox">

@@ -4,7 +4,7 @@ import { addDashboard, FULL_MESSAGE, isFull, newDashboard, newId, STARTERS, type
 import { seenIn } from "@shared/dashdata";
 import { priceLookup } from "@shared/pricing";
 import { projectNamer } from "@shared/projects";
-import { OTHER, UNATTRIBUTED } from "@shared/query";
+import { fmtCount, OTHER, UNATTRIBUTED } from "@shared/query";
 import { rescanMessage } from "@shared/refresh";
 import { resolveTheme, TOOL_IDS, TOOL_NAMES, type AppSnapshot, type LimitSourceId, type Settings, type ToolId, type UpdateState } from "@shared/types";
 import { api, useSnapshot } from "./app-state";
@@ -210,7 +210,7 @@ function Shell({ snap }: { snap: AppSnapshot }) {
           <button className="tab add" onClick={() => (isFull(dashboards) ? setCapDialog(true) : setDialog({ mode: "new" }))} title="New dashboard">{Icon.plus}<span className="tlabel">New</span></button>
         </div>
         <div className="grow" />
-        <span className="status faint">{h.scanning ? `Reading history ${h.filesDone}/${h.filesTotal}` : `${snap.records.length.toLocaleString()} responses`}</span>
+        <span className="status faint">{h.scanning ? `Reading history ${h.filesDone}/${h.filesTotal}` : `${fmtCount(snap.records.length)} responses`}</span>
         <button className={`icon ${h.scanning ? "spin" : ""}`} title="Read new history now" aria-label="Read new history now" onClick={async () => { const r = await rescan(); toast(rescanMessage(r.change, r.errors, r.saveError)); }}>{Icon.refresh}</button>
         <button className="icon" aria-pressed={focusOn} title="Focus mode: hide every control · F" aria-label="Focus mode" onClick={() => setFocus(!focusOn)}>{Icon.focus}</button>
         <button className="icon" aria-pressed={snap.fullScreen} title={`Full screen · ${KEY.full}`} aria-label="Full screen" onClick={() => void api.setFullScreen()}>{Icon.full}</button>
