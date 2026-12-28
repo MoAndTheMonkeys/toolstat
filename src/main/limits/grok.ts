@@ -19,9 +19,9 @@ export const PERCENT_PENDING = "Under 1% so far";
 export function grokRoutedVia(toml: string): string | null {
   let section = "";
   for (const line of toml.split(/\r?\n/)) {
-    const head = line.match(/^\s*\[([^\]]+)\]\s*$/);
+    const head = line.match(/^\s*\[([^\]]+)\]\s*(?:#.*)?$/);
     if (head) { section = head[1].trim(); continue; }
-    const url = section === "endpoints" ? line.match(/^\s*models_base_url\s*=\s*"([^"]+)"/)?.[1] : undefined;
+    const url = section === "endpoints" ? line.match(/^\s*models_base_url\s*=\s*(["'])(.+?)\1/)?.[2] : undefined;
     if (url) { try { return new URL(url).host; } catch { return null; } }
   }
   return null;

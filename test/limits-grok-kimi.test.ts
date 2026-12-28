@@ -76,6 +76,8 @@ describe("Grok limits (fake grok agent stdio)", () => {
     expect(f.lines("METHOD ")).not.toContain("_x.ai/billing");
   });
   it("finds the hub only under [endpoints]", () => {
+    expect(grokRoutedVia("[endpoints] # usage\nmodels_base_url = 'https://proxy.example/v1'")).toBe("proxy.example");
+    expect(grokRoutedVia('[endpoints]\n[other] # unrelated\nmodels_base_url = "http://wrong.example/v1"')).toBeNull();
     expect(grokRoutedVia('[endpoints]\r\nmodels_base_url = "http://127.0.0.1:8317/v1"\r\n')).toBe("127.0.0.1:8317");
     expect(grokRoutedVia('[other]\nmodels_base_url = "http://h/v1"\n')).toBeNull();
     expect(grokRoutedVia('[endpoints]\nmodels_list_url = "http://127.0.0.1:9/models"\n')).toBeNull();
