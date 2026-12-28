@@ -98,7 +98,7 @@ function splitIncluded(input: number | null, output: number | null, readRaw: num
  */
 export function parseClaudeLine(line: string, c: ParseCounters): KeyedRecord | null {
   // Cheap filter before JSON.parse: most lines (requests, attachments, user turns) are not usage.
-  if (!line.includes('"type":"assistant"')) return null;
+  if (!/"type"\s*:\s*"assistant"/.test(line)) return null;
   const d = json(line, c);
   if (d?.type !== "assistant") return null;
   c.version = version(d.version) ?? c.version;
@@ -324,7 +324,7 @@ export function grokProject(sessionsChild: string): string | null {
  * inputCacheRead and inputCacheCreation are separate categories. The format is Kimi's own.
  */
 export function parseKimiLine(line: string, session: string, project: string | null, c: ParseCounters): KeyedRecord | null {
-  if (!line.includes('"usage.record"') || !line.includes('"usageScope":"turn"')) return null;
+  if (!line.includes('"usage.record"') || !/"usageScope"\s*:\s*"turn"/.test(line)) return null;
   const d = json(line, c);
   if (d?.type !== "usage.record" || d.usageScope !== "turn") return null;
   const u = d.usage;
@@ -375,7 +375,7 @@ function piUsage(d: any): { usage: any; model: string | null } | null {
  * no usage. The format is Pi's own, not a published contract.
  */
 export function parsePiLine(line: string, s: PiState, c: ParseCounters): KeyedRecord | null {
-  if (!line.includes('"type":"session"') && !line.includes('"usage"') && !line.includes('"role":"assistant"')) return null;
+  if (!line.includes('"usage"') && !/"type"\s*:\s*"session"|"role"\s*:\s*"assistant"/.test(line)) return null;
   const d = json(line, c);
   if (d?.type === "session") {
     s.project = str(d.cwd) ?? s.project ?? null;

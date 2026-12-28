@@ -32,6 +32,24 @@ it("reads the first reply after a UTF-8 BOM and resumes across a split character
   db.close();
 });
 
+it("reads Claude, Kimi and Pi records with spaces around JSON colons", async () => {
+  const d = tmp(), db = new HistoryDb();
+  writeFileSync(join(d, "c.jsonl"), line("one", 4).replace('"type":"assistant"', '"type" : "assistant"'));
+  const agent = join(d, "session", "agents", "main");
+  mkdirSync(agent, { recursive: true });
+  writeFileSync(join(agent, "wire.jsonl"), '{"type": "usage.record", "usageScope": "turn", "time": 1000, "usage": {"inputOther": 2, "output": 3}}\n');
+  writeFileSync(join(d, "p.jsonl"), '{"type": "session", "cwd": "/work/books"}\n{"type": "usage", "timestamp": "2026-10-24T09:00:00Z", "usage": {"input": 6, "output": 7}}\n');
+  await scan([
+    { tool: "claude", dir: d, match: (n) => n === "c.jsonl" },
+    { tool: "kimi", dir: d, match: (n) => n === "wire.jsonl" },
+    { tool: "pi", dir: d, match: (n) => n === "p.jsonl" },
+  ], db);
+  expect(mergedRecords(db).map((r) => [r.tool, r.output, r.project]).sort()).toEqual([
+    ["claude", 4, "/home/u/proj"], ["kimi", 3, null], ["pi", 7, "/work/books"],
+  ]);
+  db.close();
+});
+
 describe("long lines", () => {
   it("a 20 MB single line reads as one record", async () => {
     const d = tmp();
