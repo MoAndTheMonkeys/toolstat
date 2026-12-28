@@ -34,6 +34,10 @@ describe("cost by token type", () => {
   });
 });
 
+it("one response without a price is one response", () => {
+  expect(html("number", [CLAUDE], [rec(1), rec(1, "muse-x")], { measure: "cost" })).toContain("1 unpriced response not included");
+});
+
 describe("price date", () => {
   it("names the price list's date on every widget that shows cost, and on no other", () => {
     for (const [kind, extra] of [["kpis", {}], ["burn", {}], ["table", {}], ["number", { measure: "cost" }], ["bars", { measure: "cost" }], ["costmix", {}]] as const) expect(html(kind, [], [], extra), kind).toContain("27 Oct 2026 prices.");

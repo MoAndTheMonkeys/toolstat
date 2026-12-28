@@ -463,7 +463,7 @@ export function BarsChart({ parts: top, more, whole, fmt, look, sub }: { parts: 
 /** A tile's dollars: from $1,000 the cents only make the figure harder to read. */
 const tileUSD = (v: number) => (v >= 1000 ? `$${Math.round(v).toLocaleString("en-US")}` : fmtUSD(v));
 const ESTIMATE = "API-equivalent estimate, not your bill";
-const leftOut = (n: number) => `${fmtCount(n)} unpriced ${n === 1 ? "response" : "responses"} not included`;
+export const leftOut = (n: number) => `${fmtCount(n)} unpriced ${n === 1 ? "response" : "responses"} not included`;
 
 export function Kpis({ cur, prev, comparable, why }: { cur: Totals; prev: Totals; comparable: boolean; why: string }) {
   const delta = (k: "tokens" | "cost" | "responses" | "output") => <Delta a={cur[k]} b={prev[k]} comparable={comparable} why={why} />;
@@ -554,7 +554,7 @@ export function CostMixChart({ m, look }: { m: CostMix; look: Look }) {
   const of = (k: string) => m.parts.find((p) => p.type === k)!;
   return (
     <div className="costmix">
-      <div className="cmhead" title={m.unpriced ? `${fmtCount(m.unpriced)} unpriced responses not included` : undefined}><b className="num">{perM(m.cost, m.tokens)}</b><span className="faint"> tokens · {fmtTokens(m.tokens)} priced{m.unpriced ? ` · ${fmtCount(m.unpriced)} unpriced` : ""}</span></div>
+      <div className="cmhead" title={m.unpriced ? leftOut(m.unpriced) : undefined}><b className="num">{perM(m.cost, m.tokens)}</b><span className="faint"> tokens · {fmtTokens(m.tokens)} priced{m.unpriced ? ` · ${fmtCount(m.unpriced)} unpriced` : ""}</span></div>
       <BarsChart whole parts={bars} fmt={(v) => `${fmtUSD(v)} · ${share(v)}`} look={{ ...look, name: (_g, k) => TOKEN_TYPE[k as keyof typeof TOKEN_TYPE] ?? k, color: () => "var(--accent)", pick: () => {} }}
         sub={(k) => `${fmtTokens(of(k).tokens)} tokens · ${perM(of(k).cost, of(k).tokens)}`} />
     </div>
