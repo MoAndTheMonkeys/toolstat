@@ -206,7 +206,7 @@ export function DashboardView(p: DashProps) {
   );
 }
 
-function SelectionPanel({ d, records, now, toggle, clear, clearAll, name, color, onClose }: {
+export function SelectionPanel({ d, records, now, toggle, clear, clearAll, name, color, onClose }: {
   onClose: () => void; d: Dashboard; records: UsageRecord[]; now: number; toggle: (g: GroupDim, k: string) => void; clear: (k: keyof Scope) => void; clearAll: () => void; name: Namer; color: Colorer;
 }) {
   const [q, setQ] = useState("");
@@ -214,13 +214,13 @@ function SelectionPanel({ d, records, now, toggle, clear, clearAll, name, color,
   const section = (g: GroupDim, items: { key: string; value: number }[], title: string, searchable = false) => {
     const sel = d.scope[SCOPE_KEY[g]] as string[];
     const shown = searchable && q ? items.filter((it) => name(g, it.key).toLowerCase().includes(q.toLowerCase())) : items;
-    const max = items[0]?.value || 1;
+    const rows = searchable ? shown.filter((it, i) => i < 60 || sel.includes(it.key)) : shown, max = items[0]?.value || 1;
     return (
       <section className="facet">
         <div className="fhead"><span className="eyebrow">{title}</span>{sel.length > 0 && <button className="link" onClick={() => clear(SCOPE_KEY[g])}>Clear {sel.length}</button>}</div>
         {searchable && items.length > 8 && <input className="s fsearch" placeholder="Find a project" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a project" />}
         <div className="fitems">
-          {shown.slice(0, 60).map((it) => {
+          {rows.map((it) => {
             const on = sel.includes(it.key);
             return (
               <label key={it.key} className={`fitem ${on ? "on" : ""}`} title={g === "project" && it.key !== UNATTRIBUTED ? it.key : undefined}>
@@ -232,6 +232,7 @@ function SelectionPanel({ d, records, now, toggle, clear, clearAll, name, color,
               </label>
             );
           })}
+          {rows.length < shown.length && <div className="faint">{fmtCount(shown.length - rows.length)} more: type a name above to find one.</div>}
           {!items.length && <div className="faint">Nothing in this range.</div>}
         </div>
       </section>

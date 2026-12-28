@@ -276,6 +276,7 @@ export function facets(records: UsageRecord[], range: DashRange, now: number, s:
     if (toolOk) add(model, r.model, t);
     if (toolOk && (!s.models.length || s.models.includes(r.model))) add(project, r.project ?? UNATTRIBUTED, t);
   }
+  for (const k of s.tools) if (!tool.has(k)) tool.set(k, 0);
   for (const k of s.models) if (!model.has(k)) model.set(k, 0);
   for (const k of s.projects) if (!project.has(k)) project.set(k, 0);
   const list = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] - a[1]).map(([key, value]) => ({ key, value }));
