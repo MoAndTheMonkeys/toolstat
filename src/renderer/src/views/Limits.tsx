@@ -83,9 +83,9 @@ function Warn({ why }: { why?: string | null }) {
   return why ? <span className="lwarn" title={why} aria-label={why}>!</span> : null;
 }
 
-/** `bare` leaves the tool's name to its glyph, so a narrow widget keeps room for the account and the window; `rep` leaves the account to the line above too. */
-function Who({ tool, account, win, warn, checking, bare, rep }: { tool: LimitToolId; account?: string; win?: string; warn?: string | null; checking?: boolean; bare?: boolean; rep?: boolean }) {
-  return <><Glyph tool={tool} /><Warn why={warn} />{checking && <span className="lspin" title="Checking…" aria-label="Checking" />}<span className={bare || rep ? "sr" : "ltname"}>{shortToolName(tool)}</span>{account && <span className={rep ? "sr" : "lacct"} title={chipName(account) === account ? undefined : account}>{chipName(account)}</span>}{win && <span className="lwin">{win}</span>}</>;
+/** `bare` leaves the tool's name to its glyph, so a narrow widget keeps room for the account and the window; `rep` leaves the account to the line above too. `also` is the first to give way when the name is short of room. */
+function Who({ tool, account, win, also, warn, checking, bare, rep }: { tool: LimitToolId; account?: string; win?: string; also?: string; warn?: string | null; checking?: boolean; bare?: boolean; rep?: boolean }) {
+  return <><Glyph tool={tool} /><Warn why={warn} />{checking && <span className="lspin" title="Checking…" aria-label="Checking" />}<span className={bare || rep ? "sr" : "ltname"}>{shortToolName(tool)}</span>{account && <span className={rep ? "sr" : "lacct"} title={chipName(account) === account ? undefined : account}>{chipName(account)}</span>}{win && <span className="lwin">{win}</span>}{also && <span className="lalso">{also}</span>}</>;
 }
 
 /** One tool's windows, used by the Limits page and the Limits widget. */
@@ -131,7 +131,7 @@ export function ToolLimits({ snap, id, source, account, now, compact, refresh }:
         const live = w.resetsAt == null || w.resetsAt > now, readAt = readAtOf(good!), gone = resetSinceRead(w, readAt, now);
         const left = w.usedPercent == null || gone ? null : Math.max(0, 100 - w.usedPercent);
         const r = resetParts(gone ? { ...w, note: undefined } : w, now), pace = live ? paceText(w.pace, now) : "";
-        return <Row key={w.id} who={<Who tool={id} account={account} win={`${shortLimitLabel(w.label, windows.map((x) => x.label))}${w.skydive && !compact ? " incl. Skydive" : ""}`} warn={i === 0 ? warn : null} checking={i === 0 && spinning} bare={bare} rep={i > 0} />} rep={i > 0} label={`${name} ${w.label}`} about={w.skydive && SKYDIVE_SHARES} left={left} color={TOOL_COLOR[id]} big={r.big} small={r.small} title={[r.full, pace, age].filter(Boolean).join(" · ")} dim={!!warn} note={warn} low={left != null && (left <= 20 || (live && paceWarns(w, readAt)))} amount={gone ? "Reset: waiting for a new reading" : w.note} why={gone ? undefined : w.why} check={i === 0 ? check : spacer} />;
+        return <Row key={w.id} who={<Who tool={id} account={account} win={shortLimitLabel(w.label, windows.map((x) => x.label))} also={w.skydive && !compact ? "incl. Skydive" : undefined} warn={i === 0 ? warn : null} checking={i === 0 && spinning} bare={bare} rep={i > 0} />} rep={i > 0} label={`${name} ${w.label}`} about={w.skydive && SKYDIVE_SHARES} left={left} color={TOOL_COLOR[id]} big={r.big} small={r.small} title={[r.full, pace, age].filter(Boolean).join(" · ")} dim={!!warn} note={warn} low={left != null && (left <= 20 || (live && paceWarns(w, readAt)))} amount={gone ? "Reset: waiting for a new reading" : w.note} why={gone ? undefined : w.why} check={i === 0 ? check : spacer} />;
       })}
       {warn && !st.checking && refresh && !compact && <div className="lrow stepped"><Step snap={snap} source={source} text={failedSinceGood && step && !pending ? `${step.text}${kept}` : warn} actions={(step?.actions ?? []).filter((a) => a.do !== "hide" && a.do !== "retry")} refresh={refresh} /></div>}
     </section>
