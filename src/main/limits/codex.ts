@@ -6,6 +6,12 @@ import { failedState, spawnJson, toolEnv } from "./proc";
 
 const ALLOWED = new Set(["initialize", "initialized", "account/read", "account/rateLimits/read"]);
 
+/**
+ * The plans whose weekly Codex allowance Skydive shares, by Codex's own names: Pro 100, Pro 200, Pro 500 and Business
+ * Premium. Skydive has no limit of its own there. https://help.openai.com/en/articles/12642688 (December 2026)
+ */
+const SKYDIVE_PLANS = new Set<unknown>(["prolite", "pro", "promax", "self_serve_business_prolite"]);
+
 const minsLabel = (m: number | null) =>
   m == null ? "Window" : m === 300 ? "Session (5 hours)" : m === 10080 ? "Weekly" : m % 1440 === 0 ? `${m / 1440}-day` : m % 60 === 0 ? `${m / 60}-hour` : `${m}-minute`;
 
@@ -26,7 +32,8 @@ export function normalizeCodexLimits(r: unknown): LimitState {
       const mins = typeof w.windowDurationMins === "number" ? w.windowDurationMins : null;
       const pct = typeof w.usedPercent === "number" && Number.isFinite(w.usedPercent) ? Math.max(0, Math.min(100, w.usedPercent)) : null;
       const reset = typeof w.resetsAt === "number" && Number.isFinite(w.resetsAt) ? w.resetsAt * 1000 : null;
-      windows.push({ id: `${s.limitId ?? id}:${key}`, label: name + minsLabel(mins), usedPercent: pct, resetsAt: reset, windowMins: mins });
+      const limit = s.limitId ?? id, skydive = limit === "codex" && mins === 10080 && SKYDIVE_PLANS.has(s.planType);
+      windows.push({ id: `${limit}:${key}`, label: name + minsLabel(mins), usedPercent: pct, resetsAt: reset, windowMins: mins, ...(skydive ? { skydive } : {}) });
     }
   }
   if (!windows.length) return { kind: "no-limits", detail: "Codex reported no limit windows for this account." };

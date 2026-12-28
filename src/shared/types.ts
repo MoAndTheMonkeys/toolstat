@@ -181,6 +181,8 @@ export interface LimitWindow {
   note?: string;
   /** Why the tool reports this limit off, in plain words, for the hover ("out of credits"). */
   why?: string;
+  /** OpenAI's Skydive draws on this window too. */
+  skydive?: true;
   /** How fast the window is being used, from readings saved on this computer; added for the page, never saved. */
   pace?: LimitPace;
 }

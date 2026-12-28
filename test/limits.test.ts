@@ -159,12 +159,22 @@ describe("Codex adapter (fake app-server)", () => {
     const rateLimits = { primary: { usedPercent: 37, windowDurationMins: 300 } };
     expect(normalizeCodexLimits({ rateLimits, rateLimitsByLimitId: {} })).toEqual(normalizeCodexLimits({ rateLimits }));
   });
+  it("marks only the main weekly window as shared with Skydive, and only on the plans that share it", () => {
+    const marked = (planType?: string) => {
+      const s = (limitId: string, limitName: string | null) => ({ limitId, limitName, planType, primary: { usedPercent: 10, windowDurationMins: 300 }, secondary: { usedPercent: 20, windowDurationMins: 10080 } });
+      const r = normalizeCodexLimits({ rateLimitsByLimitId: { codex: s("codex", null), other: s("other", "Another model") } });
+      return r.kind === "rows" ? r.windows.filter((w) => w.skydive).map((w) => w.id) : r.kind;
+    };
+    for (const plan of ["prolite", "pro", "promax", "self_serve_business_prolite"]) expect(marked(plan), plan).toEqual(["codex:secondary"]);
+    // Codex calls Enterprise "business". Plus and Business Standard had a free hour apart from this limit, until 2 January 2027.
+    for (const plan of ["plus", "team", "business", "enterprise", "free", "unknown", undefined]) expect(marked(plan), plan).toEqual([]);
+  });
   it("sends only read methods and keeps an absent window absent", async () => {
     const f = withFake("rows");
     const r = await readCodexLimits(fake("codex"), f.cwd, "0.1.0");
     expect(r.state).toMatchObject({ kind: "rows" });
     const w = (r.state as Extract<LimitState, { kind: "rows" }>).windows;
-    expect(w).toEqual([{ id: "codex:primary", label: "Weekly", usedPercent: 50, resetsAt: 1793000000000, windowMins: 10080 }]);
+    expect(w).toEqual([{ id: "codex:primary", label: "Weekly", usedPercent: 50, resetsAt: 1793000000000, windowMins: 10080, skydive: true }]);
     expect(r.version).toBe("0.163.0");
     const methods = f.log().split("\n").filter((l) => l.startsWith("METHOD ")).map((l) => l.slice(7));
     expect(methods).toEqual(["initialize", "initialized", "account/read", "account/rateLimits/read"]);

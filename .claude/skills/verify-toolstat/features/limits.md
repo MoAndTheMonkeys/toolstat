@@ -5,7 +5,7 @@ The first page. One card holds a line per plan window the installed tools report
 ## Sub-features
 
 - `lim-claude` Session (5 hours), Weekly all models, Weekly per model, Spend limit, Usage credits, read through the Claude CLI's `get_usage`.
-- `lim-codex` the windows from the Codex app-server.
+- `lim-codex` the windows from the Codex app-server. On Pro 100, 200, 500 and Business Premium the weekly one reads `Weekly incl. Skydive`, and the hover of its name says why; a widget keeps only the hover.
 - `lim-muse` Muse's windows, or the sentence saying its service has no reading.
 - `lim-accounts` several accounts of Claude Code, Codex, Grok or Kimi Code: every ticked history folder whose tool folder holds a sign-in file (`signIn` in `src/shared/tool-table.ts`) is read with that tool's home variable set to it. The tool's plain source is the folder its own command uses, so `codex` is the one CODEX_HOME names; `claude` is always the default folder. A folder another app keeps, such as Orca's Codex homes, has a line only while it has something to show. Two accounts tag their lines (Main, Second); one account in two folders shows once, hiding it hides both, and Settings, Accounts says "Same account as Main". The stand-in reads `<folder>/fake-account.json` (`{"email": "two@example.com", "used": 40}`) to act as another account.
 - `lim-check` Check now, sharing a 60 s minimum gap with the automatic checks.

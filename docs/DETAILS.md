@@ -51,7 +51,7 @@ You can change this later: a tool's history in **Settings, Data**, and its limit
 
 To name and mark a project, Toolstat also looks in that project's own folder for its icon and its Git name. The icons can be turned off in Settings, Appearance. It reads Grok's settings file to see whether Grok goes through another server.
 
-**Limits** come from asking each installed tool, which answers with its own sign-in. No chat message is sent and no model is called. The tools are checked every 5 minutes by default while you use Toolstat, and less often while you are away.
+**Limits** come from asking each installed tool, which answers with its own sign-in. No chat message is sent and no model is called. On ChatGPT Pro and Business Premium, Skydive has no limit of its own: it uses the weekly Codex limit, and that row says so. How much of it Skydive used is not something Codex reports, so Toolstat does not show it. The tools are checked every 5 minutes by default while you use Toolstat, and less often while you are away.
 
 These companies can change their tools at any time. When a tool writes something Toolstat cannot read, Toolstat says so and keeps your earlier history.
 

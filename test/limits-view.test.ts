@@ -54,6 +54,16 @@ it('draws one line per window with the short name, the countdown, and the readin
   expect(html).not.toContain('lwarn');
 });
 
+it('names Skydive in the row of a limit it shares and says why on hover, with the bar as it was', () => {
+  const codex = (w: Partial<LimitWindow>) => { const r = reading('codex', { kind: 'rows', windows: [win({ usedPercent: 17, resetsAt: NOW + 86400e3, ...w })] }); return card('codex', r, r, () => {}); };
+  const html = codex({ skydive: true });
+  expect(html).toContain('<span class="lwin">Weekly incl. Skydive</span>');
+  expect(html).toContain('title="Codex Weekly. Skydive has no limit of its own on this plan');
+  expect(html).toContain('<span class="pct num">83%</span>');
+  expect(html).toContain('aria-label="Codex Weekly: 83% left"');
+  expect(codex({})).not.toContain('Skydive');
+});
+
 it("keeps Muse's last windows, without a warning, while its service has no reading between sessions and a window is still running", () => {
   const empty = reading('muse', NO_READING, 0);
   for (const sessionReset of [NOW + 3600e3, NOW - 3600e3]) {

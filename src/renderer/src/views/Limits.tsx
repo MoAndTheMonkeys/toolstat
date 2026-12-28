@@ -4,7 +4,7 @@
 import { heartbeat, LIVE_MS, type Beat } from "@shared/dashdata";
 import { readAtText } from "@shared/limit-freshness";
 import { paceWarns } from "@shared/limit-pace";
-import { type Action, chipName, hideWindows, limitHidden, limitLines, nextStep, paceText, readAtOf, readState, resetParts, resetSinceRead, shortLimitLabel, shortToolName } from "@shared/limit-rows";
+import { type Action, chipName, hideWindows, limitHidden, limitLines, nextStep, paceText, readAtOf, readState, resetParts, resetSinceRead, shortLimitLabel, shortToolName, SKYDIVE_SHARES } from "@shared/limit-rows";
 import { fmtTokens } from "@shared/query";
 import { commandLine, TOOLS } from "@shared/tool-table";
 import { TOOL_IDS, TOOL_NAMES, type AppSnapshot, type LimitSourceId, type LimitToolId, type UsageRecord } from "@shared/types";
@@ -17,6 +17,8 @@ interface RowProps {
   who: ReactNode;
   /** The full name for the meter and the hover, such as "Claude Code Weekly, all models". */
   label: string;
+  /** More about the limit, for the name's hover. */
+  about?: string;
   left: number | null;
   color: string;
   big: string;
@@ -35,11 +37,11 @@ interface RowProps {
 }
 
 /** One limit as one line: who, remaining bar, percent left, and a countdown with the details on hover. */
-function Row({ who, label, left, color, big, small, title, dim, low, rep, note, amount, why, check }: RowProps) {
+function Row({ who, label, about, left, color, big, small, title, dim, low, rep, note, amount, why, check }: RowProps) {
   const said = why ? `${amount} · ${why}` : amount;
   return (
     <div className={`lrow ${dim ? "dim" : ""} ${low ? "low" : ""} ${rep ? "rep" : ""}`}>
-      <span className="lwho" title={label}>{who}</span>
+      <span className="lwho" title={about ? `${label}. ${about}.` : label}>{who}</span>
       {amount ? <span className={`ltag amount ${left == null ? "wide" : ""}`} title={said} aria-label={`${label}: ${said}${note ? `, ${note}` : ""}`}>{amount}</span> : (
         <div className="lbar" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={left ?? undefined} aria-label={`${label}: ${left == null ? "not reported" : `${Math.round(left)}% left`}${note ? `, ${note}` : ""}`}>
           {left != null && <i style={{ width: `${left}%`, background: dim ? "var(--muted)" : color }} />}
@@ -129,7 +131,7 @@ export function ToolLimits({ snap, id, source, account, now, compact, refresh }:
         const live = w.resetsAt == null || w.resetsAt > now, readAt = readAtOf(good!), gone = resetSinceRead(w, readAt, now);
         const left = w.usedPercent == null || gone ? null : Math.max(0, 100 - w.usedPercent);
         const r = resetParts(gone ? { ...w, note: undefined } : w, now), pace = live ? paceText(w.pace, now) : "";
-        return <Row key={w.id} who={<Who tool={id} account={account} win={shortLimitLabel(w.label, windows.map((x) => x.label))} warn={i === 0 ? warn : null} checking={i === 0 && spinning} bare={bare} rep={i > 0} />} rep={i > 0} label={`${name} ${w.label}`} left={left} color={TOOL_COLOR[id]} big={r.big} small={r.small} title={[r.full, pace, age].filter(Boolean).join(" · ")} dim={!!warn} note={warn} low={left != null && (left <= 20 || (live && paceWarns(w, readAt)))} amount={gone ? "Reset: waiting for a new reading" : w.note} why={gone ? undefined : w.why} check={i === 0 ? check : spacer} />;
+        return <Row key={w.id} who={<Who tool={id} account={account} win={`${shortLimitLabel(w.label, windows.map((x) => x.label))}${w.skydive && !compact ? " incl. Skydive" : ""}`} warn={i === 0 ? warn : null} checking={i === 0 && spinning} bare={bare} rep={i > 0} />} rep={i > 0} label={`${name} ${w.label}`} about={w.skydive && SKYDIVE_SHARES} left={left} color={TOOL_COLOR[id]} big={r.big} small={r.small} title={[r.full, pace, age].filter(Boolean).join(" · ")} dim={!!warn} note={warn} low={left != null && (left <= 20 || (live && paceWarns(w, readAt)))} amount={gone ? "Reset: waiting for a new reading" : w.note} why={gone ? undefined : w.why} check={i === 0 ? check : spacer} />;
       })}
       {warn && !st.checking && refresh && !compact && <div className="lrow stepped"><Step snap={snap} source={source} text={failedSinceGood && step && !pending ? `${step.text}${kept}` : warn} actions={(step?.actions ?? []).filter((a) => a.do !== "hide" && a.do !== "retry")} refresh={refresh} /></div>}
     </section>

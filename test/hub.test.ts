@@ -86,7 +86,7 @@ describe("hub usage pages read as the direct route's windows", () => {
   it("Codex: the weekly window, its plan and its reset", () => {
     expect(normalizeHubCodex(fixture("codex.json").body)).toEqual({
       kind: "rows",
-      windows: [{ id: "codex:primary", label: "Weekly", usedPercent: 40, resetsAt: 1794312000000, windowMins: 10080 }],
+      windows: [{ id: "codex:primary", label: "Weekly", usedPercent: 40, resetsAt: 1794312000000, windowMins: 10080, skydive: true }],
     });
     expect(normalizeHubCodex({ plan_type: "plus", rate_limit: null }).kind).toBe("no-limits");
   });

@@ -140,6 +140,9 @@ export function shortLimitLabel(label: string, labels: readonly string[] = []): 
   return label.replace("Session (5 hours)", "5 h");
 }
 
+/** Why a row names Skydive. No hours: OpenAI says the percent left is no fixed number of minutes, and credits can carry it on past 0%. */
+export const SKYDIVE_SHARES = "Skydive has no limit of its own on this plan: where it is available, it uses this one together with Codex and ChatGPT, also while it only listens";
+
 export function countdown(ms: number): string {
   const min = Math.max(1, Math.floor(ms / 60000));
   const d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), m = min % 60;
