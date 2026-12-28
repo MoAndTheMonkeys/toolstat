@@ -83,7 +83,8 @@ function withDb<T>(path: string, read: (db: DatabaseSync) => T): T {
       at = pathToFileURL(path);
       at.searchParams.set("immutable", "1");
     }
-    const db = new DatabaseSync(at, { readOnly: true, timeout: 2000 });
+    // This read runs on the main thread. A busy writer must not hold up the other tools or the window.
+    const db = new DatabaseSync(at, { readOnly: true, timeout: 50 });
     try { return read(db); } finally { db.close(); }
   } finally {
     if (copy) rmSync(copy, { recursive: true, force: true });

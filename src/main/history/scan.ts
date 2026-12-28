@@ -22,8 +22,8 @@ import { DB_FILE, dbFailure, missingName, readDb } from "./sqlite";
 
 /**
  * How long a database that failed to read waits before it is tried again unchanged. A lock or missing tables clear with a
- * write, which changes the file and brings it back at once; one that stays broken costs a read (up to SQLite's 2 s wait
- * for a lock) on the main process at a walk at most every 10 minutes.
+ * write, which changes the file and brings it back at once; one that stays broken costs a read on the main process
+ * at a walk at most every 10 minutes.
  */
 export const RETRY_FAILED_MS = 10 * 60_000;
 

@@ -102,6 +102,24 @@ describe("SQLite history (OpenCode and Hermes Agent)", () => {
     expect(new Set(records.map((r) => r.key)).size).toBe(2);
   });
 
+  it("does not freeze on an exclusive lock and reads the new figures after it clears", async () => {
+    const dir = tmp(), writer = opencodeDb(dir), db = new HistoryDb();
+    const src: Source = { tool: "opencode", dir, match: () => true, db: "opencode.db" };
+    try {
+      writer.exec("pragma journal_mode=delete");
+      await scan([src], db);
+      writer.exec("begin exclusive; update session_message set data = json_set(data, '$.tokens.input', 99) where id = 'm1'");
+      const start = performance.now();
+      const blocked = await scan([src], db, undefined, { now: 0 });
+      expect(performance.now() - start).toBeLessThan(1000);
+      expect(blocked.errors).toEqual(["OpenCode database: locked by another program"]);
+      expect(db.merged().get(keyId("opencode:m1"))?.input).toBe(900);
+      writer.exec("commit");
+      await scan([src], db, undefined, { now: 700_000 });
+      expect(db.merged().get(keyId("opencode:m1"))?.input).toBe(99);
+    } finally { writer.close(); db.close(); }
+  });
+
   it("a scan reads the database once, and reads it again when a row lands in its write-ahead log", async () => {
     const d = tmp();
     const db = opencodeDb(d);
