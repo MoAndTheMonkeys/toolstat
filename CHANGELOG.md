@@ -1,5 +1,12 @@
 # What's new
 
+## 0.6.3
+
+On a Mac, the window no longer stays empty when macOS asks for your password.
+
+- This happened after an update, to people who connected a CLIProxyAPI hub. Now the window shows and your history is read while the question is open. Press **Always Allow** to read the hub's limits.
+- On Linux with the AppImage, an update from 0.6.1 or older closes Toolstat without opening it again: open it yourself, this one time.
+
 ## 0.6.2
 
 Turn any tool on or off in Settings, and many faults are fixed.

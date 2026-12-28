@@ -1,7 +1,7 @@
 {
   "name": "toolstat",
   "productName": "Toolstat",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "description": "Limits, cost and tokens of your AI coding tools, read on your own computer.",
   "private": true,
   "license": "AGPL-3.0-only",
