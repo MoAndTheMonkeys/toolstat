@@ -82,7 +82,7 @@ it("warns when Muse's last reading had no window still running, even one whose r
 });
 
 it('does not rule out a saved Claude plan when the current connection reports no limits', () => {
-  const text = said(card('claude', null, reading('claude', normalizeClaudeUsage({ rate_limits_available: false, rate_limits: {} }, false), 0)));
+  const text = said(card('claude', null, reading('claude', normalizeClaudeUsage({ rate_limits_available: false, rate_limits: {} }, false), 0), () => {}));
   expect(text).not.toMatch(/billed by usage|Signed in with an API key/);
   expect(text).not.toMatch(/no Claude plan sign-in|signed out/i);
   expect(text).toMatch(/hub.*API.*plan.*Retry/i);
@@ -94,7 +94,7 @@ it('Heartbeat with no response says it covers this computer only', () => {
 });
 
 it('a definitive no-limits answer still replaces earlier windows', () => {
-  const html = card('claude', session, reading('claude', { kind: 'no-limits', detail: 'API key account.' }, 0));
+  const html = card('claude', session, reading('claude', { kind: 'no-limits', detail: 'API key account.' }, 0), () => {});
   expect(html).not.toContain('role="meter"');
   expect(said(html)).toBe('API key account.');
 });
@@ -231,4 +231,11 @@ it('still says that the latest check failed after the clock was set back', () =>
   const html = card('claude', session, reading('claude', { kind: 'error', detail: 'Offline.' }, 86400e3), () => {});
   expect(said(html)).toMatch(/^Couldn't read\. Offline\./);
   expect(html).toContain('lwarn');
+});
+
+it("keeps a widget's line to a few words, with the whole sentence on hover, so it never prints over the next row", () => {
+  const detail = 'A long sentence about why this tool reports no plan limits and what to do about it.';
+  const html = card('muse', null, reading('muse', { kind: 'no-limits', detail }));
+  expect(html).toContain(`<span class="lstep brief" title="${detail}"><span>No plan limits reported</span></span>`);
+  expect(rows(card('claude', session, reading('claude', { kind: 'error', detail: 'Offline.' }, 0)))).toBe(2);
 });
