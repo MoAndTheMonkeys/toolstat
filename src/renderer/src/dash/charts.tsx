@@ -255,7 +255,7 @@ export function FlowChart({ of, m, look }: { of: (limit: number) => Flow; m: Ele
   const tip = useTip();
   const hatch = useUnpricedHatch();
   const { name, color, pick } = look;
-  const H = Math.max(60, H0 - 4);
+  const H = Math.max(10, H0 - 4);
   // Unpriced responses hang under their node as a hatched stub of fixed height, never sized as money.
   const nodeW = 10, gap = H0 < 130 ? 4 : 8, most = Math.max(1, f.left.length, f.right.length), stub = f.total ? 8 : Math.min(20, (H - gap * (most - 1)) / most), labW = look.hide ? 0 : Math.min(200, w * 0.38);
   const x0 = labW, x1 = w - labW - nodeW;
