@@ -173,7 +173,10 @@ const projectRepos = new ProjectRepos(worktreeRepos, () => history.projects(), (
 const prices = new Prices(store, bundledPrices, web);
 
 const limitHistory = new LimitHistory(store);
-const savedLimits = store.read<Partial<Record<LimitSourceId, LimitReading | null>>>("limits.json", {}, (v): v is Partial<Record<LimitSourceId, LimitReading | null>> => !!v && typeof v === "object");
+/** A reading this version can show; another version may have saved others, which the page would fail on. */
+const isReading = (r: LimitReading | null | undefined) => r === null || (typeof r?.observedAt === "number" && !!r.state && (r.state.kind !== "rows" || (Array.isArray(r.state.windows) && r.state.windows.every((w) => typeof w?.id === "string" && typeof w.label === "string"))));
+type SavedLimits = Partial<Record<LimitSourceId, LimitReading | null>>;
+const savedLimits: SavedLimits = Object.fromEntries(Object.entries(store.read<SavedLimits>("limits.json", {}, (v): v is SavedLimits => !!v && typeof v === "object")).filter(([, r]) => isReading(r)));
 /** Each source's last good reading, a hidden one's too: its account tells a second folder on the same account. */
 const readings = withoutOldMain(savedLimits);
 let signIns = toolAccounts(settings.folders ?? []);
