@@ -2,7 +2,7 @@
 // and keeps unpriced cost unknown rather than zero.
 import { beforeAll, describe, expect, it } from "vitest";
 import { defaultDashboard, emptyScope } from "../src/shared/dashboards";
-import { duel, duelView, facets, flow, foldParts, heat, parts, rank, scopeOf, seenIn, select, selector, selectShared, series, table, totals } from "../src/shared/dashdata";
+import { duel, duelView, facets, flow, foldParts, heat, parts, projectColors, rank, scopeOf, seenIn, select, selector, selectShared, series, table, totals } from "../src/shared/dashdata";
 import { fmtDayShort, OTHER, totalOf } from "../src/shared/query";
 import { costOf } from "../src/shared/pricing";
 import { fromWire, type Keyed } from "../src/shared/wire";
@@ -415,6 +415,35 @@ describe("head to head", () => {
     for (let b = 9; b < 30; b++) expect(v.share.reduce<number>((a, row) => a + (row[b] ?? 0), 0), `day ${b}`).toBeCloseTo(1, 9);
     expect(v.share[3][29], "Other sums its members over the week").toBe(105 / v.value.reduce<number>((a, row) => a + (row[29] ?? 0), 0));
     expect(v.share.every((row) => row.slice(0, 9).every((x) => x === null)), "before any history").toBe(true);
+  });
+});
+
+describe("project colours", () => {
+  const at = (h: number, project: string) => rec(h, "a", project, 1, 1);
+  const colours = (records: UsageRecord[]) => projectColors()(records);
+  it("gives the projects of a history a colour each, whatever their names", () => {
+    for (let k = 0; k < 50; k++) {
+      const map = colours(Array.from({ length: 36 }, (_, i) => at(500 - i, `/home/u/${k}-${i}`)));
+      expect(new Set(map.values()).size).toBe(36);
+    }
+  });
+  it("a new project never takes the colour of one still in use, however many came before", () => {
+    // 300 projects in turn, each used for a while, with 20 of them going on at any time.
+    const records = Array.from({ length: 6000 }, (_, i) => at(6000 - i, `/p/${Math.floor(i / 20) + (i % 20)}`)), map = colours(records);
+    for (let i = 0; i + 200 <= records.length; i += 200) {
+      const now = new Set(records.slice(i, i + 200).map((r) => r.project!));
+      expect(new Set([...now].map((p) => map.get(p))).size).toBe(now.size);
+    }
+  });
+  it("keeps every colour when a project appears, and reads only the new records", () => {
+    const keyed: Keyed = new Map(), own = projectColors();
+    let records = fromWire({ change: { added: Array.from({ length: 60 }, (_, i): [string, UsageRecord] => [`k${i}`, at(100 - i, `/p/${i}`)]), changed: [], removed: [] } }, keyed, []).records!;
+    const before = new Map(own(records));
+    records = fromWire({ change: { added: [["new", at(1, "/p/new")]], changed: [], removed: [] } }, keyed, records).records!;
+    const after = own(records);
+    for (const [p, c] of before) expect(after.get(p)).toBe(c);
+    expect([...after]).toEqual([...colours(records)]);
+    expect(own(records), "the same object until a project appears").toBe(after);
   });
 });
 

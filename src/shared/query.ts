@@ -15,7 +15,6 @@ export const RANGES: Record<DashRange, { label: string; short: string; hours: nu
   week: { label: "This week", short: "Week", hours: null, days: null, cal: "week" },
   month: { label: "This month", short: "Month", hours: null, days: null, cal: "month" },
 };
-const floorMonth = (t: number) => { const d = new Date(floorDay(t)); d.setDate(1); return d.getTime(); };
 
 export const totalOf = (r: UsageRecord) => r.input + (r.cacheRead ?? 0) + (r.cacheWrite ?? 0) + r.output;
 
@@ -27,8 +26,10 @@ export const UNATTRIBUTED = "__none";
 /** Start of the local hour containing t; subtracts within the instant so a repeated DST hour stays itself. */
 export const floorHour = (t: number) => { const d = new Date(t); return t - (d.getMinutes() * 60e3 + d.getSeconds() * 1e3 + d.getMilliseconds()); };
 export const floorDay = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
-export const floorWeek = (t: number) => { const d = new Date(floorDay(t)); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
-export const addDays = (t: number, n: number) => { const d = new Date(t); d.setDate(d.getDate() + n); return d.getTime(); };
+/** Start of the local day `n` days from the day of t. Counted from the date, not from t: a day whose clock skips midnight starts at 1:00, and later days must not. */
+export const addDays = (t: number, n: number) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n).getTime(); };
+export const floorWeek = (t: number) => addDays(t, -((new Date(t).getDay() + 6) % 7));
+export const floorMonth = (t: number) => addDays(t, 1 - new Date(t).getDate());
 const nextBucket = (t: number, iv: Interval) => (iv === "hour" ? t + H : addDays(t, iv === "day" ? 1 : 7));
 const floorFor = (iv: Interval) => (iv === "hour" ? floorHour : iv === "day" ? floorDay : floorWeek);
 
@@ -56,7 +57,7 @@ export function fmtTokens(n: number | null): string {
   if (n === 0) return "0";
   const a = Math.abs(n);
   for (const [d, s] of [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]] as const) {
-    if (a >= d) {
+    if (a >= d * 0.9995) { // 999,500 rounds to 1M, not to 1000K
       const v = n / d;
       const t = Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2);
       return (t.includes(".") ? t.replace(/\.?0+$/, "") : t) + s;
@@ -64,6 +65,9 @@ export function fmtTokens(n: number | null): string {
   }
   return String(Math.round(n));
 }
+
+/** A count, written like the amounts beside it whatever language the computer is set to: 1,234. */
+export const fmtCount = (n: number) => n.toLocaleString("en-US");
 
 export function fmtUSD(n: number | null): string {
   if (n == null) return "Unpriced";

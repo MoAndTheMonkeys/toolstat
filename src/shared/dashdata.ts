@@ -1,9 +1,9 @@
 // Data for dashboard elements. Pure functions over normalized records: no screen code, so tests can drive them.
 // Every chart uses one conserved measure; unpriced records count toward cost as unknown, never as $0.
 import { duelHourly, type Dashboard, type DashElement, type DuelAvg, type ElementMeasure, type GroupDim, type Scope } from "./dashboards";
-import { HARNESS } from "./colors";
+import { HARNESS, nextProjectColor } from "./colors";
 import { costOf, costParts } from "./pricing";
-import { addDays, D, floorDay, OTHER, period, totalOf, UNATTRIBUTED, type Period } from "./query";
+import { addDays, D, floorDay, floorMonth, OTHER, period, totalOf, UNATTRIBUTED, type Period } from "./query";
 import { TOOLS } from "./tool-table";
 import { TOOL_IDS, type DashRange, type Interval, type ModelPrice, type TokenType, type ToolId, type UsageRecord } from "./types";
 import { addedSince } from "./wire";
@@ -121,6 +121,28 @@ export function seenIn(): (records: UsageRecord[]) => Seen {
   };
 }
 
+/** A colour per project, given in the order they first appeared (nextProjectColor); reads only new records after the first time. */
+export function projectColors(): (records: UsageRecord[]) => ReadonlyMap<string, string> {
+  let last: UsageRecord[] | null = null, given = new Map<string, string>(), lastUse = new Map<string, number>();
+  return (records) => {
+    if (records === last) return given;
+    const added = last && addedSince(last, records);
+    let next = added ? given : new Map<string, string>();
+    if (!added) lastUse = new Map();
+    for (const { project, ts } of added ?? records) {
+      if (!project) continue;
+      let color = next.get(project);
+      if (!color) {
+        if (next === given) next = new Map(given);
+        next.set(project, (color = nextProjectColor(project, lastUse)));
+      }
+      lastUse.set(color, ts);
+    }
+    last = records;
+    return (given = next);
+  };
+}
+
 export interface Totals { tokens: number; output: number; cacheRead: number; cost: number; unpriced: number; responses: number }
 export function totals(recs: UsageRecord[], price: Price): Totals {
   const t: Totals = { tokens: 0, output: 0, cacheRead: 0, cost: 0, unpriced: 0, responses: recs.length };
@@ -194,15 +216,17 @@ export function heat(recs: UsageRecord[], m: ElementMeasure, price: Price, g: Gr
 }
 
 /**
- * Wholly unpriced keys rank last, so a limit folds them into OTHER, where a cost chart could not name them.
- * shortcut: every wholly unpriced model gets its own node; cap them if a history ever holds many.
+ * Wholly unpriced keys rank last, so a limit folds them into OTHER, where a cost chart could not name them. The
+ * `most` with the most responses keep a node of their own; more would leave the priced ones no room.
  */
-function unfoldUnpriced(r: { keys: string[]; cells: Map<string, Cell> }) {
-  const other = r.cells.get(OTHER);
+function unfoldUnpriced(r: { keys: string[]; cells: Map<string, Cell> }, most: number) {
+  const other = r.cells.get(OTHER), whole = (k: string) => k !== OTHER && cellValue(r.cells.get(k)!) === null, count = (k: string) => r.cells.get(k)!.unknown;
   if (!other) return r;
-  const out = [...r.cells.keys()].filter((k) => k !== OTHER && !r.keys.includes(k) && cellValue(r.cells.get(k)!) === null).sort();
-  for (const k of out) other.unknown -= r.cells.get(k)!.unknown;
-  return { keys: [...r.keys, ...out], cells: r.cells };
+  const kept = r.keys.filter((k) => !whole(k)), named = r.keys.filter(whole);
+  const out = [...r.cells.keys()].filter(whole).sort((a, b) => count(b) - count(a) || (a < b ? -1 : 1)).slice(0, Math.max(most, named.length));
+  for (const k of named) other.unknown += count(k);
+  for (const k of out) other.unknown -= count(k);
+  return { keys: [...kept, ...out], cells: r.cells };
 }
 
 /** `value` is the priced part and `unpriced` counts the responses left out; a wholly unpriced node has value 0. */
@@ -210,7 +234,7 @@ export interface FlowNode { key: string; value: number; unpriced: number }
 export interface Flow { left: FlowNode[]; right: FlowNode[]; links: { from: string; to: string; value: number; unpriced: number }[]; total: number; unpriced: number }
 /** Project to model, with the smaller ones folded into OTHER on each side. The priced total is conserved. */
 export function flow(recs: UsageRecord[], m: ElementMeasure, price: Price, limit = 6): Flow {
-  const lp = rank(recs, "project", m, price, limit), rm = unfoldUnpriced(rank(recs, "model", m, price, limit));
+  const lp = rank(recs, "project", m, price, limit), rm = unfoldUnpriced(rank(recs, "model", m, price, limit), Math.ceil(limit / 2));
   const L = new Set(lp.keys), R = new Set(rm.keys);
   const links = new Map<string, Cell>();
   for (const r of recs) {
@@ -276,6 +300,7 @@ export function facets(records: UsageRecord[], range: DashRange, now: number, s:
     if (toolOk) add(model, r.model, t);
     if (toolOk && (!s.models.length || s.models.includes(r.model))) add(project, r.project ?? UNATTRIBUTED, t);
   }
+  for (const k of s.tools) if (!tool.has(k)) tool.set(k, 0);
   for (const k of s.models) if (!model.has(k)) model.set(k, 0);
   for (const k of s.projects) if (!project.has(k)) project.set(k, 0);
   const list = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] - a[1]).map(([key, value]) => ({ key, value }));
@@ -387,13 +412,11 @@ export interface Burn { spent: number; perDay: number | null; projected: number 
  * is no pace and no projection. An estimate of API-equivalent cost, not a bill.
  */
 export function burn(recs: UsageRecord[], s: Scope, now: number, price: Price): Burn {
-  const start = new Date(floorDay(now)); start.setDate(1);
-  const end = new Date(start); end.setMonth(end.getMonth() + 1);
-  const daysInMonth = Math.round((end.getTime() - start.getTime()) / D);
+  const start = floorMonth(now), daysInMonth = Math.round((floorMonth(addDays(start, 31)) - start) / D);
   const dayOfMonth = new Date(now).getDate();
   const days = cellsOf(daysInMonth);
   for (const r of recs) {
-    if (r.ts < start.getTime() || r.ts > now || !inScope(r, s)) continue;
+    if (r.ts < start || r.ts > now || !inScope(r, s)) continue;
     addTo(days[new Date(r.ts).getDate() - 1], costOf(r, price(r.model)));
   }
   const recent = days.slice(dayOfMonth - Math.min(7, dayOfMonth), dayOfMonth), paced = recent.filter((c) => cellValue(c) != null);
