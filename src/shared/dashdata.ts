@@ -1,7 +1,7 @@
 // Data for dashboard elements. Pure functions over normalized records: no screen code, so tests can drive them.
 // Every chart uses one conserved measure; unpriced records count toward cost as unknown, never as $0.
 import { duelHourly, type Dashboard, type DashElement, type DuelAvg, type ElementMeasure, type GroupDim, type Scope } from "./dashboards";
-import { HARNESS } from "./colors";
+import { HARNESS, nextProjectColor } from "./colors";
 import { costOf, costParts } from "./pricing";
 import { addDays, D, floorDay, floorMonth, OTHER, period, totalOf, UNATTRIBUTED, type Period } from "./query";
 import { TOOLS } from "./tool-table";
@@ -118,6 +118,28 @@ export function seenIn(): (records: UsageRecord[]) => Seen {
     last = records;
     if (news) seen = { models: new Map(models), projects: [...projects].sort() };
     return seen;
+  };
+}
+
+/** A colour per project, given in the order they first appeared (nextProjectColor); reads only new records after the first time. */
+export function projectColors(): (records: UsageRecord[]) => ReadonlyMap<string, string> {
+  let last: UsageRecord[] | null = null, given = new Map<string, string>(), lastUse = new Map<string, number>();
+  return (records) => {
+    if (records === last) return given;
+    const added = last && addedSince(last, records);
+    let next = added ? given : new Map<string, string>();
+    if (!added) lastUse = new Map();
+    for (const { project, ts } of added ?? records) {
+      if (!project) continue;
+      let color = next.get(project);
+      if (!color) {
+        if (next === given) next = new Map(given);
+        next.set(project, (color = nextProjectColor(project, lastUse)));
+      }
+      lastUse.set(color, ts);
+    }
+    last = records;
+    return (given = next);
   };
 }
 

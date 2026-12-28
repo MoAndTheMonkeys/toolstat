@@ -12,6 +12,11 @@ export const FAMILY_NAME: Record<Family, string> = { ...byTool((t) => TOOLS[t].s
 /** Known models by name; the first match wins. */
 const KNOWN = TOOL_IDS.flatMap((t) => (TOOLS[t].models ?? []).map(([re, color]): [Family, RegExp, string] => [t, re, color]));
 const PROJECT = ["#8B5CF6", "#EC4899", "#14B8A6", "#EAB308", "#F43F5E", "#06B6D4", "#A855F7", "#84CC16", "#F97316", "#64748B", "#D946EF", "#0EA5E9"];
+/** Colours for projects whose own is taken: each 10 or more from every other here (difference below) and readable in both themes. */
+const MORE = [
+  "#953404", "#138613", "#931589", "#343EB2", "#0BF9F9", "#A18A17", "#CC94CC", "#0673E0", "#0BF996", "#AE6556", "#326748", "#651AF9",
+  "#C20563", "#593772", "#25AE19", "#DBA184", "#AE56A6", "#FB74E5", "#469171", "#A6C280", "#6C56AE", "#9E05D1", "#D11605", "#8A8AC7",
+];
 
 export function hash(s: string): number {
   let h = 2166136261;
@@ -114,6 +119,14 @@ function freeShade(family: Family, taken: string[], everyShade: string[], o: Col
 
 export const familyColor = (f: Family, o: ColorOverrides = {}) => (isHex(o[`family:${f}`]) ? o[`family:${f}`] : FAMILY_BASE[f]);
 export const projectColor = (path: string, o: ColorOverrides = {}) => (isHex(o[`project:${path}`]) ? o[`project:${path}`] : PROJECT[hash(path) % PROJECT.length]);
+/**
+ * The colour of a project that has just appeared: the one its path picks, else one nobody has, else the one unused the
+ * longest. `lastUse` holds when each colour was last used; a project keeps its colour for good.
+ */
+export function nextProjectColor(path: string, lastUse: ReadonlyMap<string, number>): string {
+  const free = [projectColor(path), ...MORE, ...PROJECT].find((c) => !lastUse.has(c));
+  return free ?? [...lastUse].reduce((a, b) => (b[1] < a[1] ? b : a))[0];
+}
 
 /** On a light background, pale shades are darkened so thin lines and labels stay readable. */
 export const forTheme = (hex: string, theme: "light" | "dark") => (theme === "light" && lum(hex) > 0.72 ? shade(hex, -0.28) : hex);

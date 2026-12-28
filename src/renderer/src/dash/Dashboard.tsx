@@ -9,7 +9,7 @@ import {
   aboutOf, AVG_LABEL, CELLS_LABEL, duelHourly, ELEMENT_ORDER, ELEMENTS, GROUP_LABEL, HEIGHTS, MEASURE_LABEL, newElement, placeInOrder, RANGE_IDS, SECTIONS, WIDTHS,
   type Dashboard, type DashElement, type DuelAvg, type ElementKind, type ElementMeasure, type HeatCells, type ElWidth, type GroupDim, type Scope,
 } from "@shared/dashboards";
-import { burn, costMix, duel, facets, flow, heat, parts, readWritten, scopeOf, selectShared, series, spark, table, totals, unpricedModels, type Price } from "@shared/dashdata";
+import { burn, costMix, duel, facets, flow, heat, parts, projectColors, readWritten, scopeOf, selectShared, series, spark, table, totals, unpricedModels, type Price } from "@shared/dashdata";
 import { fmtCount, fmtDate, fmtDayShort, fmtTokens, OTHER, period, RANGES, UNATTRIBUTED } from "@shared/query";
 import { limitLines } from "@shared/limit-rows";
 import { LIMIT_TOOLS, sourceTool, TOOL_NAMES, type AppSnapshot, type DashRange, type LimitSourceId, type LimitToolId, type ToolId, type UsageRecord } from "@shared/types";
@@ -45,8 +45,12 @@ export interface DashProps {
 
 const scopeCount = (s: Scope) => s.tools.length + s.models.length + s.projects.length;
 
-export function DashboardView(p: DashProps) {
-  const { d, set } = p;
+export function DashboardView(props: DashProps) {
+  const { d, set } = props;
+  // Projects take their colours from the whole history, so no two in use together share one; a colour set by hand wins.
+  const [colorsOf] = useState(projectColors), given = colorsOf(props.records), named = props.color, own = props.snap.settings.colors;
+  const color = useCallback<Colorer>((g, k) => (g === "project" && !own[`project:${k}`] && given.get(k)) || named(g, k), [given, named, own]);
+  const p = { ...props, color };
   const [library, setLibrary] = useState(false);
   const [panel, setPanel] = useState(false);
   const [undo, setUndo] = useState<{ e: DashElement; i: number } | null>(null);
