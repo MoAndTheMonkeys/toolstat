@@ -211,9 +211,11 @@ export class Updater {
     }
     if (kind === "appimage") {
       const now = this.o.appImage!, next = `${now}.new`;
-      await copyFile(file, next);
-      await chmod(next, 0o755);
-      await rename(next, now);
+      try {
+        await copyFile(file, next);
+        await chmod(next, 0o755);
+        await rename(next, now);
+      } catch (e) { await rm(next, { force: true }).catch(() => {}); throw e; } // as on a full disk
       return true;
     }
     const app = this.o.exe.replace(/\/Contents\/MacOS\/[^/]+$/, ""), out = join(this.o.dir, "new"), script = join(this.o.dir, "swap.sh");

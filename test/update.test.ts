@@ -140,6 +140,16 @@ it("keeps a slow download that still moves", async () => {
   expect(t.quits).toEqual([true]);
 });
 
+it("leaves nothing beside the app when the new file cannot take its place", async () => {
+  const t = await setup(available), image = join(t.dir, "Toolstat.AppImage");
+  await t.u.start();
+  rmSync(image);
+  mkdirSync(image); // a file cannot be moved over a folder, as over an app that may not be replaced
+  await t.u.install();
+  expect(t.u.state).toMatchObject({ phase: "ready", problem: "The update did not finish. Nothing was changed." });
+  expect(existsSync(`${image}.new`)).toBe(false);
+});
+
 it("asks for everything through the network it is given", async () => {
   const web = vi.fn(fetch), t = await setup(available, null, undefined, undefined, undefined, { fetch: web });
   vi.stubGlobal("fetch", () => { throw new Error("not the way out"); });
