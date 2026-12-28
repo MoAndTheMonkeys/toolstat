@@ -3,7 +3,7 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { childEnv, spawnJson } from "../src/main/limits/proc";
+import { childEnv, spawnJson, toolEnv } from "../src/main/limits/proc";
 import { run } from "../src/main/tools";
 import { alive, allGone } from "./processes";
 
@@ -26,6 +26,16 @@ afterEach(async () => {
   for (const pid of pids.filter(alive)) process.kill(pid, "SIGKILL");
   for (const d of dirs) await rm(d, { recursive: true, force: true, maxRetries: 5 });
   dirs = []; pids = [];
+});
+
+it.runIf(process.platform === "win32")("a mixed-case launcher variable cannot override the chosen Windows account", () => {
+  const launcher = join(tmpdir(), "launcher");
+  vi.stubEnv("Claude_Config_Dir", launcher);
+  try {
+    const homes = (dir?: string) => Object.entries(toolEnv("claude", FAKE, dir)).filter(([k]) => k.toUpperCase() === "CLAUDE_CONFIG_DIR").map(([, v]) => v);
+    expect(homes()).toEqual([]);
+    expect(homes("work")).toEqual(["work"]);
+  } finally { vi.unstubAllEnvs(); }
 });
 
 describe("stopping a tool ends every process it started", () => {

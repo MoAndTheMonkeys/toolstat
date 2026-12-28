@@ -25,6 +25,11 @@ export function childEnv(toolPath: string, extra: Record<string, string>): NodeJ
 /** A limits check's environment. `home` reads another of the tool's folders; without it the tool uses its own default, never one the app's launcher pointed at. */
 export function toolEnv(tool: LimitToolId, toolPath: string, home?: string, extra: Record<string, string> = {}): NodeJS.ProcessEnv {
   const { homeVar, quiet } = TOOLS[tool], env = childEnv(toolPath, { ...quiet, ...extra });
+  // On Windows the launcher can spell a sign-in variable in any case. The plain object above is case-sensitive.
+  if (win) for (const k of Object.keys(env)) {
+    const name = k.toUpperCase();
+    if (name !== k && (name === homeVar || TOOLS[tool].env?.includes(name))) { env[name] = env[k]; delete env[k]; }
+  }
   if (homeVar) { if (home) env[homeVar] = home; else delete env[homeVar]; }
   return env;
 }
