@@ -460,6 +460,8 @@ function applyLogin() {
   app.setLoginItemSettings({ openAtLogin: settings.startAtLogin });
 }
 
+/** A look at the known places costs a few folder names, so a tool used for the first time shows well within a minute. */
+const NEW_FOLDERS_MS = 30e3;
 let begun = false;
 /** Starts what runs a tool or calls out, once, and only after Start: until then Toolstat looks at file names alone. */
 function begin(): void {
@@ -467,6 +469,7 @@ function begin(): void {
   begun = true;
   void discoverTools().then(() => poller.run()).then(() => updater.start());
   setInterval(() => void updater.check(), 24 * 3600e3).unref();
+  setInterval(() => void offerNewFolders(), NEW_FOLDERS_MS).unref();
   hub.start(() => settings.limitIntervalMin);
   const refreshPrices = () => prices.refreshIfDue().then((changed) => { if (changed) send({ prices: prices.table }); });
   void refreshPrices();
