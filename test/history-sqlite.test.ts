@@ -40,6 +40,19 @@ function hermesDb(dir: string) {
 }
 
 describe("SQLite history (OpenCode and Hermes Agent)", () => {
+  it("leaves closed databases without new log or shared memory files", () => {
+    const dir = tmp();
+    opencodeDb(dir).close();
+    hermesDb(dir).close();
+    for (const [tool, file] of [["opencode", "opencode.db"], ["hermes", "state.db"]] as const) {
+      const path = join(dir, file);
+      const beside = () => ["-wal", "-shm"].filter((s) => existsSync(path + s));
+      expect(beside()).toEqual([]);
+      expect(readDb(tool, path).records.length).toBeGreaterThan(0);
+      expect(beside()).toEqual([]);
+    }
+  });
+
   it("OpenCode: one record per assistant or compaction row, input kept as reported, reasoning added to output", () => {
     const d = tmp(); opencodeDb(d).close();
     const { records, skipped } = readDb("opencode", join(d, "opencode.db"));

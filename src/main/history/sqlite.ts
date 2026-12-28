@@ -1,7 +1,7 @@
 // OpenCode, Hermes Agent and Antigravity keep their usage in SQLite databases, not in session files. Each database is
 // read whole, read-only, whenever it or its write-ahead log changes. Only usage columns are selected: no message
 // text, and none of the tables that hold sign-ins.
-import { copyFileSync, existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import { closeSync, copyFileSync, existsSync, mkdtempSync, openSync, readSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -47,25 +47,35 @@ export function dbFailure(e: unknown): string {
   return (typeof code === "number" && DB_REASON[code & 0xff]) || "couldn't be read";
 }
 
-const sizeOf = (path: string): number | null => { try { return statSync(path).size; } catch { return null; } };
+const sizeOf = (path: string): number | null => {
+  try { return statSync(path).size; }
+  catch (e) { if ((e as NodeJS.ErrnoException).code === "ENOENT") return null; throw e; }
+};
+
+/** Only WAL databases can be read without a lock when the log is absent. Leave rollback journals to SQLite. */
+function usesWal(path: string): boolean {
+  const fd = openSync(path, "r"), versions = Buffer.alloc(2);
+  try { return readSync(fd, versions, 0, 2, 18) === 2 && versions[0] === 2 && versions[1] === 2; }
+  finally { closeSync(fd); }
+}
 
 /**
- * Runs `read` on a history database opened read-only. An agy conversation is read without writing beside it: a read-only
+ * Runs `read` on a history database opened read-only without writing beside it: a read-only
  * connection to a WAL-mode database creates a missing `-shm` file, and a missing `-wal` file, and leaves them behind
- * (measured on Windows, Node 24). With both present agy has the conversation open and the connection
+ * (measured on Windows, Node 24). With both present the connection
  * shares them. With no log, or an empty one, the file holds every row and is opened as immutable. A log with no `-shm`
  * is read from a copy of both in a temporary folder.
  */
-function withDb<T>(tool: string, path: string, read: (db: DatabaseSync) => T): T {
+function withDb<T>(path: string, read: (db: DatabaseSync) => T): T {
   let at: string | URL = path, copy: string | null = null;
-  const wal = tool === "antigravity" ? sizeOf(`${path}-wal`) : null, shared = wal != null && existsSync(`${path}-shm`);
+  const wal = sizeOf(`${path}-wal`), shared = wal != null && existsSync(`${path}-shm`);
   try {
-    if (tool === "antigravity" && !shared && wal) {
-      copy = mkdtempSync(join(tmpdir(), "toolstat-agy-"));
+    if (!shared && wal) {
+      copy = mkdtempSync(join(tmpdir(), "toolstat-db-"));
       at = join(copy, basename(path));
       copyFileSync(path, at);
       copyFileSync(`${path}-wal`, `${at}-wal`);
-    } else if (tool === "antigravity" && !shared) {
+    } else if (!shared && usesWal(path)) {
       at = pathToFileURL(path);
       at.searchParams.set("immutable", "1");
     }
@@ -78,7 +88,7 @@ function withDb<T>(tool: string, path: string, read: (db: DatabaseSync) => T): T
 
 /** The usage records of one database, how many rows were read, and how many lacked a required figure. */
 export function readDb(tool: ToolId, path: string): { records: KeyedRecord[]; rows: number; skipped: number } {
-  return withDb(tool, path, (db) => {
+  return withDb(path, (db) => {
     if (tool === "antigravity") return readAntigravity(db, path);
     const records: KeyedRecord[] = [];
     let skipped = 0, rows = 0;
