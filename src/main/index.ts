@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, crashReporter, dialog, ipcMain, Menu, nativeTheme, powerMonitor, safeStorage, screen, shell } from "electron";
+import { app, BrowserWindow, clipboard, crashReporter, dialog, ipcMain, Menu, nativeTheme, net, powerMonitor, safeStorage, screen, session, shell } from "electron";
 import { installKey, KeyStore } from "./accounts/keystore";
 import { isAbsolute, join } from "node:path";
 import {
@@ -45,7 +45,7 @@ import { discover } from "./discover";
 import { LimitHistory } from "./limits/history";
 import { openSignIn } from "./sign-in";
 import { defaultHome, envFolders, findTool, folderCandidates, foldersAtStart, home, madeUpHome, mayLookIn, seenTool, signInFiles, testDataDir, toolAccounts, withEnvFolders } from "./tools";
-import { installKind, Updater } from "./update";
+import { installKind, openAfterExit, Updater } from "./update";
 import { readUserEnv } from "./user-env";
 import { toWire, type Keyed, type Patch } from "@shared/wire";
 
@@ -89,6 +89,9 @@ const { addedFolders, ...loaded } = store.read<Settings & { addedFolders?: unkno
 let settings: Settings = { ...DEFAULT_SETTINGS, ...loaded };
 if (!INTERVAL_PRESETS.includes(settings.limitIntervalMin as (typeof INTERVAL_PRESETS)[number])) settings.limitIntervalMin = DEFAULT_SETTINGS.limitIntervalMin;
 if (!["system", "light", "dark"].includes(settings.theme)) settings.theme = "system";
+/** The folders of a tool that only a newer Toolstat reads, for a person who went back a version: kept in the file as they are. */
+const later = Array.isArray(settings.folders) ? settings.folders.filter((f) => typeof f?.kind === "string" && !KINDS.includes(f.kind)).slice(0, 50) : [];
+const saveSettings = (s: Settings) => store.write("settings.json", s.folders ? { ...s, folders: [...s.folders, ...later] } : s);
 settings.folders = cleanFolders(settings.folders);
 settings.seenFolders = strings(settings.seenFolders) ?? undefined;
 // Folders are chosen at first run, where a folder that a tool's own variable names is offered ticked; later it is ticked here, once.
@@ -98,7 +101,7 @@ if (settings.folders) {
   const folders = cleanFolders(start.folders)!;
   if (addedFolders !== undefined || JSON.stringify([folders, start.seen]) !== JSON.stringify([settings.folders, settings.seenFolders])) {
     settings = { ...settings, folders, seenFolders: start.seen };
-    void store.write("settings.json", settings).catch(() => { /* ticked for this run */ });
+    void saveSettings(settings).catch(() => { /* ticked for this run */ });
   }
 }
 // Appearance and window fields from an older or damaged file fall back to their defaults one by one.
@@ -111,7 +114,7 @@ if (settings.folders) {
 }
 settings.hubUrl = parseHubUrl(settings.hubUrl);
 // Saved views from 0.2 stay in views.json untouched (a rollback can still read them); 0.3 uses dashboards.
-let dashboards: Dashboard[] = loadDashboards(store.read<unknown>("dashboards.json", []));
+let dashboards: Dashboard[] = loadDashboards(store.read<unknown[]>("dashboards.json", [], Array.isArray));
 // The newest dashboards write, awaited before quitting so the last change is on disk.
 let dashWrite: Promise<unknown> = Promise.resolve();
 
@@ -124,12 +127,13 @@ let toolsReady: Promise<void> | null = null;
 
 function discoverTools(ids = TOOL_IDS): Promise<void> {
   toolsReady = (async () => {
-    await readUserEnv();
+    // Neither a shell nor a tool that this computer cannot start may keep the others from being read.
+    await readUserEnv().catch((e: Error) => log.write("warn", "user-env", { error: e.message }));
     await offerNewFolders();
     // The variables just read can name another folder as a tool's own.
     readSignIns();
     await Promise.all(ids.map(async (t) => {
-      const info = await findTool(t);
+      const info = await findTool(t).catch((e: Error) => { log.write("warn", "tool-version", { tool: t, error: e.message }); return seenTool(t); });
       if (toolOverride[t]) Object.assign(info, { found: true, path: toolOverride[t] });
       tools[t] = info;
     }));
@@ -155,20 +159,30 @@ const history = new HistoryService(openHistory(dataDir, log), () => settings.fol
   if (change && firstReadDone) for (const tool of new Set(change.added.map(([, r]) => r.tool))) nudgeLimit(tool);
   if (status.complete && (change || !firstReadDone)) { void projectRepos.update(firstReadDone ? change! : undefined); firstReadDone = true; }
 }, () => inUse());
+/** Chromium's network, which knows the system's proxy and certificates where Node's own does not. A request names the app alone, not this computer, and carries no cookie. */
+const web = ((url: string, init?: RequestInit) => net.fetch(url, { ...init, credentials: "omit", headers: { ...init?.headers, "user-agent": "Toolstat", "accept-language": "*" } })) as typeof fetch;
 const installed = app.isPackaged ? installKind(process.platform, process.execPath, process.env) : null;
+/** Opens the app again once this run has ended. */
+function openAgain(): void {
+  if (installed !== "appimage") return app.relaunch();
+  openAfterExit(process.pid, process.env.APPIMAGE!, process.argv.slice(1)).catch((e: Error) => log.write("warn", "open-again", { error: e.message }));
+}
 const updater = new Updater({
   current: app.getVersion(), kind: installed, exe: process.execPath, appImage: process.env.APPIMAGE,
-  dir: join(dataDir, "update"), feed: process.env.TOOLSTAT_UPDATE_FEED,
+  dir: join(dataDir, "update"), feed: process.env.TOOLSTAT_UPDATE_FEED, fetch: web,
   pending: { read: () => store.read<string | null>("update.json", null, (v): v is string | null => v === null || typeof v === "string"), write: (v) => store.write("update.json", v) },
   onChange: (update) => send({ update }),
-  quit: (relaunch) => { if (relaunch) app.relaunch(installed === "appimage" ? { execPath: process.env.APPIMAGE } : undefined); app.quit(); },
+  quit: (relaunch) => { if (relaunch) openAgain(); app.quit(); },
   log: (level, event, data) => log.write(level, event, data),
 });
 const projectRepos = new ProjectRepos(worktreeRepos, () => history.projects(), (repos) => send({ projectRepos: repos }));
-const prices = new Prices(store, bundledPrices);
+const prices = new Prices(store, bundledPrices, web);
 
 const limitHistory = new LimitHistory(store);
-const savedLimits = store.read<Partial<Record<LimitSourceId, LimitReading | null>>>("limits.json", {}, (v): v is Partial<Record<LimitSourceId, LimitReading | null>> => !!v && typeof v === "object");
+/** A reading this version can show; another version may have saved others, which the page would fail on. */
+const isReading = (r: LimitReading | null | undefined) => r === null || (typeof r?.observedAt === "number" && !!r.state && (r.state.kind !== "rows" || (Array.isArray(r.state.windows) && r.state.windows.every((w) => typeof w?.id === "string" && typeof w.label === "string"))));
+type SavedLimits = Partial<Record<LimitSourceId, LimitReading | null>>;
+const savedLimits: SavedLimits = Object.fromEntries(Object.entries(store.read<SavedLimits>("limits.json", {}, (v): v is SavedLimits => !!v && typeof v === "object")).filter(([, r]) => isReading(r)));
 /** Each source's last good reading, a hidden one's too: its account tells a second folder on the same account. */
 const readings = withoutOldMain(savedLimits);
 let signIns = toolAccounts(settings.folders ?? []);
@@ -179,7 +193,7 @@ const hub = new HubConnection({
   setUrl: (hubUrl) => {
     const run = settingsQueue.then(async () => {
       const next = { ...settings, hubUrl };
-      await store.write("settings.json", next);
+      await saveSettings(next);
       settings = next;
       send({ settings });
     });
@@ -261,7 +275,7 @@ function createWindow(): void {
   if (ws.maximized) win.maximize();
   if (ws.fullScreen) win.setFullScreen(true);
   win.on("page-title-updated", (e) => e.preventDefault());
-  win.on("focus", () => void history.poll());
+  win.on("focus", () => { if (reading) void history.poll(); });
   touched = false;
   win.on("focus", lookNow);
   win.on("blur", () => { touched = true; poller.look({ focused: false }); });
@@ -279,6 +293,13 @@ function createWindow(): void {
   win.on("resize", saveWindow); win.on("move", saveWindow); win.on("maximize", saveWindow); win.on("unmaximize", saveWindow);
   win.on("enter-full-screen", () => { send({ fullScreen: true }); saveWindow(); });
   win.on("leave-full-screen", () => { send({ fullScreen: false }); saveWindow(); });
+  // A crashed page is an empty window for good. One that crashes again within a minute may do so each time it loads, so it waits.
+  let crashedAt = -Infinity;
+  win.webContents.on("render-process-gone", () => {
+    const again = performance.now() - crashedAt < 60e3;
+    crashedAt = performance.now();
+    setTimeout(() => { if (win && !win.isDestroyed()) win.webContents.reload(); }, again ? 10e3 : 0);
+  });
   win.webContents.once("did-finish-load", () => log.write("info", "window-loaded", { msSinceStart: Math.round(performance.now() - t0) }));
   // Links open in the user's browser, never inside the app window.
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) void shell.openExternal(url); return { action: "deny" }; });
@@ -300,8 +321,30 @@ async function offerNewFolders(): Promise<void> {
   settingsQueue = run.catch(() => {});
   await run.catch(() => { /* offered again at the next snapshot */ });
 }
+/** A newly found tool gets its limits read now, from every folder it has, rather than at the next scheduled check. */
+const askNew = (ids: ToolId[]) => { for (const s of sources()) if (!s.startsWith("hub:") && ids.includes(sourceTool(s)) && tools[sourceTool(s)]?.found) poller.refresh(s); };
+/** What came to this computer since: a tool's first history folder, and a tool that was not here. Only file names are looked at to notice either. */
+async function findNew(): Promise<void> {
+  await offerNewFolders();
+  const late = TOOL_IDS.filter((t) => tools[t]?.found === false && seenTool(t).found);
+  if (late.length) { await discoverTools(late); askNew(late); }
+}
+/** A page in a covered window draws nothing and never says so. */
+const SHOWN_AT_LATEST_MS = 10e3;
+/**
+ * The first read of the history starts once the page has drawn what was saved: on a slow disk it holds this process for
+ * many seconds, and the window would stay empty for as long. Until then nothing else reads the history either.
+ */
+let reading = false;
+function startReading(): void {
+  if (reading) return;
+  reading = true;
+  void history.start(); // live: a new response shows within seconds
+}
+ipcMain.on("app:shown", startReading);
 ipcMain.handle("app:snapshot", async (): Promise<WireSnapshot> => {
   await offerNewFolders();
+  if (!reading) setTimeout(startReading, SHOWN_AT_LATEST_MS).unref();
   return toWire(snapshot()) as WireSnapshot;
 });
 ipcMain.handle("app:refreshLimits", async (_e, source?: LimitSourceId) => {
@@ -313,17 +356,18 @@ ipcMain.handle("app:refreshLimits", async (_e, source?: LimitSourceId) => {
   return poller.refresh(t);
 });
 ipcMain.handle("app:rescan", async () => {
+  startReading();
   const missing = TOOL_IDS.filter((id) => !tools[id]?.found);
   if (settings.folders) await discoverTools();
   else { for (const t of TOOL_IDS) tools[t] = seenTool(t); send({ tools, folderCandidates: folderCandidates() }); }
-  // A newly found tool gets its limits read now rather than at the next scheduled check.
-  for (const id of missing) if (tools[id]?.found && hasLimits(id) && sources().includes(id)) poller.refresh(id);
+  askNew(missing);
   await history.rescan();
   return { status: history.status, records: history.count, change: history.lastRead.change, errors: history.lastRead.errors, saveError: history.lastRead.saveError } satisfies RescanResult;
 });
 // One settings change at a time, each applied to the latest saved settings.
 let settingsQueue: Promise<unknown> = Promise.resolve();
 ipcMain.handle("app:setSettings", (_e, patch: Partial<Settings>) => {
+  startReading(); // the person has pressed something, so the page is there
   const run = settingsQueue.then(() => applySettings(patch));
   settingsQueue = run.catch(() => {});
   return run;
@@ -341,7 +385,7 @@ async function applySettings(patch: Partial<Settings>): Promise<Settings> {
   const intervalChanged = next.limitIntervalMin !== settings.limitIntervalMin;
   const hiddenChanged = JSON.stringify(next.hiddenLimits) !== JSON.stringify(settings.hiddenLimits);
   const foldersChanged = JSON.stringify(next.folders) !== JSON.stringify(settings.folders);
-  await store.write("settings.json", next); // a failed write rejects before anything changes; the renderer reports it
+  await saveSettings(next); // a failed write rejects before anything changes; the renderer reports it
   const loginChanged = next.startAtLogin !== settings.startAtLogin;
   settings = next;
   begin();
@@ -351,7 +395,7 @@ async function applySettings(patch: Partial<Settings>): Promise<Settings> {
   send({ settings });
   // New or removed folders: read again now.
   if (foldersChanged) {
-    void history.restart();
+    if (reading) void history.restart();
     readSignIns();
   } else if (hiddenChanged) poller.setSources(sources());
   return settings;
@@ -421,7 +465,7 @@ ipcMain.handle("app:pickFolder", async (): Promise<DiscoverReply | null> => {
 });
 ipcMain.on("app:discoverCancel", () => discovering?.abort());
 
-ipcMain.handle("app:hub:save", (_e, url: unknown, key: unknown, requestId: unknown) => hub.connect(url, key, requestId));
+ipcMain.handle("app:hub:save", (_e, url: unknown, key: unknown, requestId: unknown) => (settings.folders ? hub.connect(url, key, requestId) : { ok: false, reason: "Press Start first." }));
 ipcMain.handle("app:hub:cancel", (_e, requestId: unknown) => hub.cancel(requestId));
 ipcMain.handle("app:hub:remove", () => hub.remove());
 
@@ -443,13 +487,21 @@ function watchSignIn(source: LimitSourceId, dir: string): void {
 }
 ipcMain.handle("app:signIn", async (_e, source: LimitSourceId) => {
   const a = signIns.find((x) => x.source === source), path = a && tools[a.tool]?.path;
-  if (!path || !TOOLS[a.tool].login) return { ok: false };
+  if (!settings.folders || !path || !TOOLS[a.tool].login) return { ok: false };
   const ok = await openSignIn(a.tool, path, join(dataDir, "claude-cwd"), homeFor(source));
   if (ok) watchSignIn(source, a.dir);
   return { ok };
 });
 
-app.on("second-instance", () => { if (!win) createWindow(); else { if (win.isMinimized()) win.restore(); if (!win.isVisible()) win.show(); win.focus(); } });
+let reopening = false;
+app.on("second-instance", () => {
+  // Closing can take seconds, and the start that ended here would leave nothing open. An update opens the app itself.
+  if (quitting) {
+    if (!reopening && updater.state.phase !== "installing") { reopening = true; openAgain(); }
+    return;
+  }
+  if (!win) createWindow(); else { if (win.isMinimized()) win.restore(); if (!win.isVisible()) win.show(); win.focus(); }
+});
 
 function applyLogin() {
   if (madeUpHome()) return; // a test never changes this computer's startup list
@@ -460,6 +512,8 @@ function applyLogin() {
   app.setLoginItemSettings({ openAtLogin: settings.startAtLogin });
 }
 
+/** A look at the known places costs a few folder names, so a tool used for the first time shows well within a minute. */
+const FIND_NEW_MS = 30e3;
 let begun = false;
 /** Starts what runs a tool or calls out, once, and only after Start: until then Toolstat looks at file names alone. */
 function begin(): void {
@@ -467,6 +521,7 @@ function begin(): void {
   begun = true;
   void discoverTools().then(() => poller.run()).then(() => updater.start());
   setInterval(() => void updater.check(), 24 * 3600e3).unref();
+  setInterval(() => void findNew(), FIND_NEW_MS).unref();
   hub.start(() => settings.limitIntervalMin);
   const refreshPrices = () => prices.refreshIfDue().then((changed) => { if (changed) send({ prices: prices.table }); });
   void refreshPrices();
@@ -484,14 +539,16 @@ app.whenReady().then(() => {
   // The Mac keeps a menu bar, without Electron's Reload and Developer Tools.
   Menu.setApplicationMenu(process.platform === "darwin" ? Menu.buildFromTemplate([{ role: "appMenu" }, { role: "fileMenu" }, { role: "editMenu" }, { label: "View", submenu: [{ role: "togglefullscreen" }] }, { role: "windowMenu" }]) : null);
   applyTheme();
+  // With a language set, Electron fetches its spelling dictionary from Google at every first start, even with `spellcheck` off
+  // in the window. Turning the checker off here comes too late to stop that; leaving it no language does not.
+  session.defaultSession.setSpellCheckerLanguages([]);
   createWindow();
   begin();
-  void history.start(); // live: a new response shows within seconds
-  setInterval(() => void history.poll(), 60e3).unref();
+  setInterval(() => { if (reading) void history.poll(); }, 60e3).unref();
   setInterval(lookNow, 60e3);
   powerMonitor.on("lock-screen", () => poller.look({ locked: true }));
   powerMonitor.on("unlock-screen", () => { poller.look({ locked: false }); lookNow(); });
-  powerMonitor.on("resume", () => { poller.reschedule(); void history.rescan(); });
+  powerMonitor.on("resume", () => { poller.reschedule(); if (reading) void history.rescan(); });
 });
 
 // Quit only after running limit checks are cancelled and their tool processes have ended.
@@ -503,6 +560,14 @@ app.on("before-quit", (e) => {
   log.write("info", "quit");
   history.close();
   void quitWhenSettled([poller.stop(), dashWrite, store.flush(2000)], () => app.quit());
+});
+// Asked to end with its window open, the page sends its last change only as the window closes, after the wait above.
+let landed = false;
+app.on("will-quit", (e) => {
+  if (landed) return;
+  e.preventDefault();
+  landed = true;
+  void quitWhenSettled([store.flush(5000)], () => app.quit()); // a busy disk took over 3 s for one write; no window is left to hold up
 });
 // A Mac app stays in the Dock when its window closes; clicking the Dock icon opens it again.
 app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });

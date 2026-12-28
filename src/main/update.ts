@@ -14,7 +14,9 @@ import { RELEASE_KEY, REPO, SIGNATURE, signedSums, SUMS, updateFile, type Instal
 import { launch } from "./tools";
 
 const FEED = `https://api.github.com/repos/${REPO}/releases/latest`;
-const CHECK_TIMEOUT_MS = 15_000, DOWNLOAD_TIMEOUT_MS = 30 * 60e3;
+const CHECK_TIMEOUT_MS = 15_000;
+/** A download may take as long as the line needs, but not stand still for longer than this. */
+const STALL_MS = 60_000;
 
 interface Asset { name: string; size: number; url: string }
 export interface Release { version: string; note: string; page: string; asset: Asset; sums: string; signature: string }
@@ -64,13 +66,19 @@ const started = (cmd: string, args: string[]) => new Promise<void>((resolve, rej
   const p = spawn(cmd, args, { detached: true, stdio: "ignore" });
   p.once("error", reject).once("spawn", () => { p.unref(); resolve(); });
 });
+/**
+ * Opens an AppImage once process `pid` has ended. Electron's own relaunch waits in a process that runs from the
+ * AppImage's mount, and ends with it before it has opened anything.
+ */
+export const openAfterExit = (pid: number, appImage: string, args: string[]) =>
+  started("/bin/sh", ["-c", 'n=0; while kill -0 "$1" 2>/dev/null && [ $n -lt 150 ]; do sleep 0.2; n=$((n+1)); done; shift; exec "$@"', "sh", String(pid), appImage, ...args]);
 const ended = (cmd: string, args: string[]) => new Promise<number>((resolve, reject) => {
   const l = launch(cmd, args), p = spawn(l.cmd, l.args, { stdio: "ignore", windowsHide: true, windowsVerbatimArguments: l.verbatim });
   p.once("error", reject).once("close", (code) => resolve(code ?? 1));
 });
 /** The answer, or null when nothing is there. */
-async function get(url: string): Promise<Response | null> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(CHECK_TIMEOUT_MS), headers: url.includes("api.github.com") ? { accept: "application/vnd.github+json" } : {} });
+async function get(web: typeof fetch, url: string): Promise<Response | null> {
+  const res = await web(url, { signal: AbortSignal.timeout(CHECK_TIMEOUT_MS), headers: url.includes("api.github.com") ? { accept: "application/vnd.github+json" } : {} });
   if (res.ok) return res;
   if (res.status === 404) return null;
   throw new Error(`GitHub answered ${res.status}`);
@@ -85,8 +93,11 @@ export interface UpdaterOptions {
   dir: string;
   /** Test hook: another address for the releases, which the release key must have signed all the same. */
   feed?: string;
-  /** For tests, which cannot sign with the release key. */
+  /** The way to the network; Node's own when absent. */
+  fetch?: typeof fetch;
+  /** For tests, which cannot sign with the release key or wait a minute. */
   key?: string;
+  stallMs?: number;
   /** The version the last run was installing, kept across the restart. */
   pending: { read(): string | null; write(version: string | null): Promise<unknown> };
   onChange(state: UpdateState): void;
@@ -101,9 +112,11 @@ export class Updater {
   private checking: Promise<void> | null = null;
   /** The version the last run was installing. */
   private readonly was: string | null;
+  private readonly web: typeof fetch;
 
   constructor(private readonly o: UpdaterOptions) {
     if (!o.kind) this.state.problem = "This copy cannot update itself. Install Toolstat, and on a Mac open it from Applications.";
+    this.web = o.fetch ?? fetch;
     // Before any check or press, so neither can lose its files to it.
     try { rmSync(o.dir, { recursive: true, force: true }); } catch { /* the next download empties it */ }
     this.was = o.pending.read();
@@ -130,7 +143,7 @@ export class Updater {
   private async look(kind: InstallKind): Promise<void> {
     try {
       // GitHub answers 404 while nothing is released.
-      const reply = await get(this.o.feed ?? FEED), next = reply && newerRelease(await reply.json(), this.o.current, kind);
+      const reply = await get(this.web, this.o.feed ?? FEED), next = reply && newerRelease(await reply.json(), this.o.current, kind);
       const found = next && { ...next, sum: await this.sumOf(next) };
       if (this.busy) return; // Update was pressed while this waited
       this.release = found;
@@ -145,7 +158,7 @@ export class Updater {
 
   /** The sum of the release's file from the list the release key signed. */
   private async sumOf(r: Release): Promise<string> {
-    const [sums, signature] = await Promise.all([r.sums, r.signature].map(async (url) => (await get(url))?.text() ?? ""));
+    const [sums, signature] = await Promise.all([r.sums, r.signature].map(async (url) => (await get(this.web, url))?.text() ?? ""));
     const sum = signedSums(sums, signature, this.o.key ?? RELEASE_KEY)?.get(r.asset.name);
     if (!sum) throw new UpdateProblem(`Toolstat ${r.version} is on GitHub, but it is not signed with Toolstat's key, so it is not offered.`);
     return sum;
@@ -172,11 +185,17 @@ export class Updater {
   private async download(r: Release & { sum: string }): Promise<string> {
     await rm(this.o.dir, { recursive: true, force: true });
     await mkdir(this.o.dir, { recursive: true });
-    const file = join(this.o.dir, basename(r.asset.name)), signal = AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS);
+    const file = join(this.o.dir, basename(r.asset.name)), stalled = new AbortController(), { signal } = stalled;
     const size = () => { try { return statSync(file).size; } catch { return 0; } };
-    const timer = setInterval(() => { const percent = Math.min(99, Math.floor((size() / r.asset.size) * 100)); if (percent !== this.state.percent) this.set({ percent }); }, 500);
+    let got = 0, moved = performance.now();
+    const timer = setInterval(() => {
+      const now = size(), percent = Math.min(99, Math.floor((now / r.asset.size) * 100));
+      if (now !== got) { got = now; moved = performance.now(); }
+      else if (performance.now() - moved > (this.o.stallMs ?? STALL_MS)) stalled.abort();
+      if (percent !== this.state.percent) this.set({ percent });
+    }, 500);
     try {
-      const res = await fetch(r.asset.url, { signal });
+      const res = await this.web(r.asset.url, { signal });
       if (!res.ok || !res.body) throw new UpdateProblem("The download failed. Nothing was changed.");
       await pipeline(Readable.fromWeb(res.body as Parameters<typeof Readable.fromWeb>[0]), createWriteStream(file), { signal });
     } finally { clearInterval(timer); }
@@ -198,9 +217,11 @@ export class Updater {
     }
     if (kind === "appimage") {
       const now = this.o.appImage!, next = `${now}.new`;
-      await copyFile(file, next);
-      await chmod(next, 0o755);
-      await rename(next, now);
+      try {
+        await copyFile(file, next);
+        await chmod(next, 0o755);
+        await rename(next, now);
+      } catch (e) { await rm(next, { force: true }).catch(() => {}); throw e; } // as on a full disk
       return true;
     }
     const app = this.o.exe.replace(/\/Contents\/MacOS\/[^/]+$/, ""), out = join(this.o.dir, "new"), script = join(this.o.dir, "swap.sh");
