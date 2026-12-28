@@ -78,8 +78,8 @@ export class Prices {
       return true;
     } catch (e) {
       const msg = (e as Error).message || "";
-      // Node's fetch says only "fetch failed" when the network is unreachable.
-      const offline = !msg || msg === "fetch failed" || /ENOTFOUND|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|timeout|aborted/i.test(msg);
+      // Node's fetch says only "fetch failed" when the network is unreachable, and Chromium's names its own code.
+      const offline = !msg || msg === "fetch failed" || /^net::ERR_|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|timeout|aborted/i.test(msg);
       this.table = { ...this.table, lastError: offline ? "couldn't reach the public price list (offline?)" : msg };
       return true;
     }

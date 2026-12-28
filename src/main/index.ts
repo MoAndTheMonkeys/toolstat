@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, crashReporter, dialog, ipcMain, Menu, nativeTheme, powerMonitor, safeStorage, screen, session, shell } from "electron";
+import { app, BrowserWindow, clipboard, crashReporter, dialog, ipcMain, Menu, nativeTheme, net, powerMonitor, safeStorage, screen, session, shell } from "electron";
 import { installKey, KeyStore } from "./accounts/keystore";
 import { isAbsolute, join } from "node:path";
 import {
@@ -156,19 +156,21 @@ const history = new HistoryService(openHistory(dataDir, log), () => settings.fol
   if (change && firstReadDone) for (const tool of new Set(change.added.map(([, r]) => r.tool))) nudgeLimit(tool);
   if (status.complete && (change || !firstReadDone)) { void projectRepos.update(firstReadDone ? change! : undefined); firstReadDone = true; }
 }, () => inUse());
+/** Chromium's network, which knows the system's proxy and certificates where Node's own does not. A request names the app alone, not this computer, and carries no cookie. */
+const web = ((url: string, init?: RequestInit) => net.fetch(url, { ...init, credentials: "omit", headers: { ...init?.headers, "user-agent": "Toolstat", "accept-language": "*" } })) as typeof fetch;
 const installed = app.isPackaged ? installKind(process.platform, process.execPath, process.env) : null;
 /** Opens the app again once this run has ended. */
 const openAgain = () => app.relaunch(installed === "appimage" ? { execPath: process.env.APPIMAGE } : undefined);
 const updater = new Updater({
   current: app.getVersion(), kind: installed, exe: process.execPath, appImage: process.env.APPIMAGE,
-  dir: join(dataDir, "update"), feed: process.env.TOOLSTAT_UPDATE_FEED,
+  dir: join(dataDir, "update"), feed: process.env.TOOLSTAT_UPDATE_FEED, fetch: web,
   pending: { read: () => store.read<string | null>("update.json", null, (v): v is string | null => v === null || typeof v === "string"), write: (v) => store.write("update.json", v) },
   onChange: (update) => send({ update }),
   quit: (relaunch) => { if (relaunch) openAgain(); app.quit(); },
   log: (level, event, data) => log.write(level, event, data),
 });
 const projectRepos = new ProjectRepos(worktreeRepos, () => history.projects(), (repos) => send({ projectRepos: repos }));
-const prices = new Prices(store, bundledPrices);
+const prices = new Prices(store, bundledPrices, web);
 
 const limitHistory = new LimitHistory(store);
 const savedLimits = store.read<Partial<Record<LimitSourceId, LimitReading | null>>>("limits.json", {}, (v): v is Partial<Record<LimitSourceId, LimitReading | null>> => !!v && typeof v === "object");

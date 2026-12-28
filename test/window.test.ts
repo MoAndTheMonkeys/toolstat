@@ -1,4 +1,4 @@
-// The window: nothing fetched for it, and its ways back from that crashed and a start while the last run is still closing.
+// The window: what it fetches, its way back from a crashed page, and a start while the last run is still closing.
 import { afterEach, expect, it, vi } from "vitest";
 import { Room } from "./shell";
 
@@ -9,6 +9,13 @@ const crash = { reason: "crashed", exitCode: 5 };
 it("leaves Electron no spelling language before the first window, so it fetches no dictionary", async () => {
   room = new Room();
   expect((await room.start()).spelling).toEqual([{ languages: [], windows: 0 }]);
+});
+
+it("goes out by the system's own way, naming the app alone", async () => {
+  room = new Room({ "settings.json": { folders: [] } });
+  const app = await room.start();
+  await vi.waitFor(() => expect(app.requests).toHaveLength(1), { timeout: 5000 });
+  expect(app.requests[0]).toMatchObject({ url: expect.stringMatching(/^https:\/\/raw\.githubusercontent\.com\//), init: { credentials: "omit", headers: { "user-agent": "Toolstat", "accept-language": "*" } } });
 });
 
 it("loads a crashed page again, and waits a little before it does so a second time within a minute", async () => {

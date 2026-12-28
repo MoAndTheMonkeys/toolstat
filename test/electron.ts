@@ -23,6 +23,9 @@ export const relaunches: unknown[] = [];
 /** The spelling languages the app set, with the windows open by then. */
 export const spelling: { languages: string[]; windows: number }[] = [];
 
+/** Every request made through Chromium's network, which knows the system's proxy. */
+export const requests: { url: string; init: RequestInit }[] = [];
+
 const on = () => {};
 type Listener = (...a: unknown[]) => void;
 /** Something the app listens to, and a test makes happen. */
@@ -34,5 +37,5 @@ export const windows: BrowserWindow[] = [];
 export const electron = {
   BrowserWindow, app: { setName: on, setPath: (n: string, p: string) => paths.set(n, p), getPath: (n: string) => paths.get(n), requestSingleInstanceLock: () => true, getVersion: () => "0", isPackaged: false, isReady: () => true, whenReady: () => Promise.resolve(), setLoginItemSettings: (s: unknown) => loginItems.push(s), quit: () => quit(), relaunch: (o: unknown) => relaunches.push(o), on: (e: string, f: never) => appEvents.set(e, f) },
   ipcMain: { handle: (c: string, f: Handler) => handlers.set(c, f), on: (c: string, f: Handler) => handlers.set(c, f) }, crashReporter: { start: on }, Menu: { setApplicationMenu: on, buildFromTemplate: on }, nativeTheme: { shouldUseDarkColors: true, on }, powerMonitor: { on },
-  safeStorage: { isEncryptionAvailable: () => false, isAsyncEncryptionAvailable: async () => false, getSelectedStorageBackend: () => "basic_text" }, screen: { getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1000, height: 1000 } }) }, session: { defaultSession: { setSpellCheckerLanguages: (languages: string[]) => spelling.push({ languages, windows: windows.length }) } }, dialog: {}, clipboard: {}, shell: {},
+  safeStorage: { isEncryptionAvailable: () => false, isAsyncEncryptionAvailable: async () => false, getSelectedStorageBackend: () => "basic_text" }, screen: { getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1000, height: 1000 } }) }, net: { fetch: (url: string, init: RequestInit = {}) => { requests.push({ url, init }); return fetch(url, init); } }, session: { defaultSession: { setSpellCheckerLanguages: (languages: string[]) => spelling.push({ languages, windows: windows.length }) } }, dialog: {}, clipboard: {}, shell: {},
 };

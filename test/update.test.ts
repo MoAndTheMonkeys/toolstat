@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer, type Server } from "node:http";
+import { createServer, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -11,7 +11,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { macTarget } from "../src/main/former-name";
 import { parseSums, releaseFiles, SIGNATURE, signedSums, SUMS, updateFile, type InstallKind } from "../src/main/release";
-import { installKind, macSwap, newerRelease, Updater } from "../src/main/update";
+import { installKind, macSwap, newerRelease, Updater, type UpdaterOptions } from "../src/main/update";
 import type { UpdateState } from "../src/shared/types";
 
 Object.assign(globalThis, { window: { toolstat: {} } });
@@ -29,11 +29,12 @@ afterEach(() => { for (const f of undo.splice(0).reverse()) f(); vi.unstubAllGlo
 const tmp = () => { const d = mkdtempSync(join(tmpdir(), "toolstat-update-")); undo.push(() => rmSync(d, { recursive: true, force: true, maxRetries: 5 })); return d; };
 
 /** An installed AppImage 1.1.0 whose releases are answered by `reply`, with `sums` as the list of sums and `signature` beside it. */
-async function setup(reply: (base: string) => { status: number; json?: unknown }, pending: string | null = null, wait: () => Promise<void> | null = () => null, sums = listOf("1.2.0"), signature = signed(sums)) {
+async function setup(reply: (base: string) => { status: number; json?: unknown }, pending: string | null = null, wait: () => Promise<void> | null = () => null, sums = listOf("1.2.0"), signature = signed(sums), { file, ...o }: Partial<UpdaterOptions> & { file?: (s: ServerResponse) => void } = {}) {
   const dir = tmp(), appImage = join(dir, "Toolstat.AppImage"), seen: UpdateState[] = [], quits: boolean[] = [];
   let saved = pending;
   writeFileSync(appImage, "the old app");
   const server: Server = createServer(async (q, s) => {
+    if (q.url !== "/latest" && file && ![`/${SUMS}`, `/${SIGNATURE}`].includes(q.url!)) return file(s);
     if (q.url !== "/latest") return void s.end(q.url === `/${SUMS}` ? sums : q.url === `/${SIGNATURE}` ? signature : body);
     await wait();
     const r = reply(`http://127.0.0.1:${(server.address() as AddressInfo).port}/`);
@@ -41,8 +42,8 @@ async function setup(reply: (base: string) => { status: number; json?: unknown }
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   undo.push(() => { server.closeAllConnections(); server.close(); });
-  const u = new Updater({ current: "1.1.0", kind: "appimage", exe: appImage, appImage, dir: join(dir, "update"), feed: `http://127.0.0.1:${(server.address() as AddressInfo).port}/latest`, key, pending: { read: () => saved, write: async (v) => { saved = v; } }, onChange: (s) => seen.push(s), quit: (r) => quits.push(r), log: () => {} });
-  return { u, seen, quits, app: () => readFileSync(appImage, "utf8"), saved: () => saved };
+  const u = new Updater({ current: "1.1.0", kind: "appimage", exe: appImage, appImage, dir: join(dir, "update"), feed: `http://127.0.0.1:${(server.address() as AddressInfo).port}/latest`, key, pending: { read: () => saved, write: async (v) => { saved = v; } }, onChange: (s) => seen.push(s), quit: (r) => quits.push(r), log: () => {}, ...o });
+  return { u, dir, seen, quits, app: () => readFileSync(appImage, "utf8"), saved: () => saved };
 }
 
 it("offers only a newer release that holds this computer's file and the signed sums", () => {
@@ -115,6 +116,16 @@ it("says at the next start that an update did not install, and offers it again",
   const ok = await setup((base) => ({ status: 200, json: release("1.1.0", base) }), "1.1.0");
   await ok.u.start();
   expect(ok.u.state).toMatchObject({ phase: "idle", problem: null });
+});
+
+const available = (base: string) => ({ status: 200, json: release("1.2.0", base) });
+it("asks for everything through the network it is given", async () => {
+  const web = vi.fn(fetch), t = await setup(available, null, undefined, undefined, undefined, { fetch: web });
+  vi.stubGlobal("fetch", () => { throw new Error("not the way out"); });
+  await t.u.start();
+  await t.u.install();
+  expect(t.app()).toBe("the new app");
+  expect(web).toHaveBeenCalledTimes(4);
 });
 
 it("a check still waiting when Update is pressed changes nothing", async () => {

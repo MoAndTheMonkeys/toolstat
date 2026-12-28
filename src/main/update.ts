@@ -69,8 +69,8 @@ const ended = (cmd: string, args: string[]) => new Promise<number>((resolve, rej
   p.once("error", reject).once("close", (code) => resolve(code ?? 1));
 });
 /** The answer, or null when nothing is there. */
-async function get(url: string): Promise<Response | null> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(CHECK_TIMEOUT_MS), headers: url.includes("api.github.com") ? { accept: "application/vnd.github+json" } : {} });
+async function get(web: typeof fetch, url: string): Promise<Response | null> {
+  const res = await web(url, { signal: AbortSignal.timeout(CHECK_TIMEOUT_MS), headers: url.includes("api.github.com") ? { accept: "application/vnd.github+json" } : {} });
   if (res.ok) return res;
   if (res.status === 404) return null;
   throw new Error(`GitHub answered ${res.status}`);
@@ -85,6 +85,8 @@ export interface UpdaterOptions {
   dir: string;
   /** Test hook: another address for the releases, which the release key must have signed all the same. */
   feed?: string;
+  /** The way to the network; Node's own when absent. */
+  fetch?: typeof fetch;
   /** For tests, which cannot sign with the release key. */
   key?: string;
   /** The version the last run was installing, kept across the restart. */
@@ -101,9 +103,11 @@ export class Updater {
   private checking: Promise<void> | null = null;
   /** The version the last run was installing. */
   private readonly was: string | null;
+  private readonly web: typeof fetch;
 
   constructor(private readonly o: UpdaterOptions) {
     if (!o.kind) this.state.problem = "This copy cannot update itself. Install Toolstat, and on a Mac open it from Applications.";
+    this.web = o.fetch ?? fetch;
     // Before any check or press, so neither can lose its files to it.
     try { rmSync(o.dir, { recursive: true, force: true }); } catch { /* the next download empties it */ }
     this.was = o.pending.read();
@@ -130,7 +134,7 @@ export class Updater {
   private async look(kind: InstallKind): Promise<void> {
     try {
       // GitHub answers 404 while nothing is released.
-      const reply = await get(this.o.feed ?? FEED), next = reply && newerRelease(await reply.json(), this.o.current, kind);
+      const reply = await get(this.web, this.o.feed ?? FEED), next = reply && newerRelease(await reply.json(), this.o.current, kind);
       const found = next && { ...next, sum: await this.sumOf(next) };
       if (this.busy) return; // Update was pressed while this waited
       this.release = found;
@@ -145,7 +149,7 @@ export class Updater {
 
   /** The sum of the release's file from the list the release key signed. */
   private async sumOf(r: Release): Promise<string> {
-    const [sums, signature] = await Promise.all([r.sums, r.signature].map(async (url) => (await get(url))?.text() ?? ""));
+    const [sums, signature] = await Promise.all([r.sums, r.signature].map(async (url) => (await get(this.web, url))?.text() ?? ""));
     const sum = signedSums(sums, signature, this.o.key ?? RELEASE_KEY)?.get(r.asset.name);
     if (!sum) throw new UpdateProblem(`Toolstat ${r.version} is on GitHub, but it is not signed with Toolstat's key, so it is not offered.`);
     return sum;
@@ -176,7 +180,7 @@ export class Updater {
     const size = () => { try { return statSync(file).size; } catch { return 0; } };
     const timer = setInterval(() => { const percent = Math.min(99, Math.floor((size() / r.asset.size) * 100)); if (percent !== this.state.percent) this.set({ percent }); }, 500);
     try {
-      const res = await fetch(r.asset.url, { signal });
+      const res = await this.web(r.asset.url, { signal });
       if (!res.ok || !res.body) throw new UpdateProblem("The download failed. Nothing was changed.");
       await pipeline(Readable.fromWeb(res.body as Parameters<typeof Readable.fromWeb>[0]), createWriteStream(file), { signal });
     } finally { clearInterval(timer); }

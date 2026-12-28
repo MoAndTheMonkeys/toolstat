@@ -38,6 +38,15 @@ describe("Prices", () => {
     expect(p.table).toMatchObject({ source: "bundled", fetchedAt: "2026-10-01", lastError: "couldn't reach the public price list (offline?)" });
   });
 
+  it("says in plain words that a proxy or a missing network kept the list away", async () => {
+    const s = setup();
+    for (const why of ["net::ERR_INTERNET_DISCONNECTED", "net::ERR_PROXY_CONNECTION_FAILED", "net::ERR_CERT_AUTHORITY_INVALID"]) {
+      const p = new Prices(s.store, s.bundled, (async () => { throw new Error(why); }) as unknown as typeof fetch);
+      await p.refreshIfDue(Date.parse("2026-10-19T08:00:00Z"));
+      expect(p.table.lastError).toBe("couldn't reach the public price list (offline?)");
+    }
+  });
+
   it("fetches again when the computer's clock was ahead at the last fetch", async () => {
     const s = setup(), now = Date.parse("2026-10-19T08:00:00Z");
     const ahead = new Prices(s.store, s.bundled, okFetch);
