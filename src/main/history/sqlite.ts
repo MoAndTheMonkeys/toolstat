@@ -23,8 +23,9 @@ const OPENCODE = `select m.id, m.time_created,
   json_extract(m.data, '$.tokens.input') input, json_extract(m.data, '$.tokens.output') output,
   json_extract(m.data, '$.tokens.reasoning') reasoning, json_extract(m.data, '$.tokens.cache.read') cache_read,
   json_extract(m.data, '$.tokens.cache.write') cache_write, s.directory
-  from session_message m left join session_v2 s on s.id = m.session_id
-  where m.type in ('assistant', 'compaction')`;
+  from (select id, time_created, session_id, case when json_valid(data, 6) then data end as data
+        from session_message where type in ('assistant', 'compaction')) m
+  left join session_v2 s on s.id = m.session_id`;
 
 // Hermes keeps one row per session, model, provider and task, with input net of cache and output including reasoning.
 const HERMES = `select u.session_id, u.model, u.billing_provider, u.billing_base_url, u.billing_mode, u.task,
