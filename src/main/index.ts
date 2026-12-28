@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, crashReporter, dialog, ipcMain, Menu, nativeTheme, powerMonitor, safeStorage, screen, shell } from "electron";
+import { app, BrowserWindow, clipboard, crashReporter, dialog, ipcMain, Menu, nativeTheme, powerMonitor, safeStorage, screen, session, shell } from "electron";
 import { installKey, KeyStore } from "./accounts/keystore";
 import { isAbsolute, join } from "node:path";
 import {
@@ -528,6 +528,9 @@ app.whenReady().then(() => {
   // The Mac keeps a menu bar, without Electron's Reload and Developer Tools.
   Menu.setApplicationMenu(process.platform === "darwin" ? Menu.buildFromTemplate([{ role: "appMenu" }, { role: "fileMenu" }, { role: "editMenu" }, { label: "View", submenu: [{ role: "togglefullscreen" }] }, { role: "windowMenu" }]) : null);
   applyTheme();
+  // With a language set, Electron fetches its spelling dictionary from Google at every first start, even with `spellcheck` off
+  // in the window. Turning the checker off here comes too late to stop that; leaving it no language does not.
+  session.defaultSession.setSpellCheckerLanguages([]);
   createWindow();
   begin();
   setInterval(() => { if (reading) void history.poll(); }, 60e3).unref();

@@ -1,10 +1,15 @@
-// The window's ways back: a page that crashed, and a start while the last run is still closing.
+// The window: nothing fetched for it, and its ways back from that crashed and a start while the last run is still closing.
 import { afterEach, expect, it, vi } from "vitest";
 import { Room } from "./shell";
 
 let room: Room;
 afterEach(async () => { vi.useRealTimers(); await room.leave(); });
 const crash = { reason: "crashed", exitCode: 5 };
+
+it("leaves Electron no spelling language before the first window, so it fetches no dictionary", async () => {
+  room = new Room();
+  expect((await room.start()).spelling).toEqual([{ languages: [], windows: 0 }]);
+});
 
 it("loads a crashed page again, and waits a little before it does so a second time within a minute", async () => {
   room = new Room({ "settings.json": { folders: [] } });
