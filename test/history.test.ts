@@ -541,6 +541,12 @@ describe("Kept usage of deleted files", () => {
 });
 
 describe("Project is the folder the session started in", () => {
+  it("shows a Windows project once with or without the extended path prefix", () => {
+    expect(normalizeProject("\\\\?\\f:\\Code\\books\\")).toBe(normalizeProject("F:/Code/books"));
+    expect(normalizeProject("\\\\?\\UNC\\server\\share\\books")).toBe(normalizeProject("\\\\server\\share\\books"));
+    expect(normalizeProject("/work/Books")).not.toBe(normalizeProject("/work/books"));
+  });
+
   it("files a Claude response made in a subfolder under the session's starting folder, never under a drive or home", async () => {
     const root = tmp();
     mkdirSync(join(root, "claude/-home-u-kites/sess/subagents"), { recursive: true });

@@ -362,6 +362,11 @@ const inside = (path: string, dir: string) => within(path, dir) || within(path, 
  */
 export function normalizeProject(p: string | null): string | null {
   if (!p) return p;
+  if (LONG_PREFIX.test(p)) {
+    const plain = p.slice(4);
+    if (DRIVE.test(plain)) p = plain;
+    else if (/^UNC\\/i.test(plain)) p = "\\\\" + plain.slice(4);
+  }
   if (DRIVE.test(p)) {
     const n = (p[0].toUpperCase() + p.slice(1).replace(/\//g, "\\")).replace(/^(.{3,}?)\\+$/, "$1"); // a drive root keeps its backslash
     // shortcut: a folder missing at its first read keeps its short name until restart; drop the memo if that shows.
