@@ -236,6 +236,19 @@ describe("a hub that doesn't answer at start", () => {
 });
 
 describe("hub failures, in plain words and without the key", () => {
+  it("stops a huge streamed account list without reading it to the end", async () => {
+    let stopped = false, chunks = 0;
+    const chunk = new Uint8Array(1024 * 1024).fill(32);
+    const f: HubFetch = async () => new Response(new ReadableStream({
+      pull(c) {
+        if (chunks++ < 12) c.enqueue(chunk);
+        else { c.enqueue(new TextEncoder().encode('{"files":[]}')); c.close(); }
+      },
+      cancel() { stopped = true; },
+    }));
+    await expect(listHubAccounts(HUB, f)).rejects.toThrow(/too large/);
+    expect(stopped).toBe(true);
+  });
   it("closes an unused reply before trying the older address, and closes a refusal too", async () => {
     let closed = 0;
     const f: HubFetch = async (url) => new Response(new ReadableStream({ cancel() { closed++; } }), { status: url.includes("/v8/") ? 404 : 401 });

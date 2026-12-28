@@ -53,6 +53,7 @@ const HUB_PATHS: Record<string, readonly string[]> = {
 const API_CALL_FIELDS = new Set(["auth_index", "method", "url", "header", "data"]);
 const AUTH_INDEX = /^[\w-]{1,64}$/;
 const TIMEOUT_MS = 15_000;
+const MAX_REPLY_BYTES = 8 * 1024 * 1024;
 
 const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === "object" && !Array.isArray(v);
 const text = (v: unknown): string | undefined => (typeof v === "string" && v ? v : undefined);
@@ -127,7 +128,26 @@ export async function hubCall(hub: Hub, path: string, body: unknown, f: HubFetch
   if (r.status === 401) throw new HubError("The hub refused the management key.");
   if (r.status === 403 || r.status === 404) throw new HubError("The hub doesn't allow management from this computer. Turn on remote-management.allow-remote in its CLIProxyAPI config.");
   if (r.status < 200 || r.status >= 300) throw new HubError(`The hub answered HTTP ${r.status}.`);
-  try { return await r.json(); } catch { throw new HubError("The hub's reply wasn't in the expected form."); }
+  try {
+    if (!r.body) return await r.json();
+    // Count the decoded bytes, including replies sent without a Content-Length.
+    const reader = r.body.getReader(), chunks: Uint8Array[] = [];
+    let bytes = 0;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > MAX_REPLY_BYTES) {
+        void reader.cancel().catch(() => {});
+        throw new HubError("The hub's reply was too large to read.");
+      }
+      chunks.push(value);
+    }
+    return JSON.parse(new TextDecoder().decode(Buffer.concat(chunks, bytes)));
+  } catch (e) {
+    if (e instanceof HubError) throw e;
+    throw new HubError("The hub's reply wasn't in the expected form.");
+  }
 }
 
 /** The hub's switched-on accounts of the tools Toolstat reads through it. */
