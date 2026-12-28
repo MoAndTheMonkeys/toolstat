@@ -203,8 +203,12 @@ export async function scan(
   const now = opts.now ?? Date.now();
   const errors: string[] = [];
   const listed: { path: string; size: number; mtimeMs: number; ino: number; tool: ToolId }[] = [];
+  const allowed = (path: string, tool: ToolId) => sources.some((s) => s.tool === tool && inside(path, s.dir));
   // A live read checks only the files the watcher saw grow; a full read lists every allowed folder.
-  if (opts.paths) for (const p of opts.paths) { try { listed.push({ path: p.path, ...(await statPath(p.path, p.tool)), tool: p.tool }); } catch { /* gone: the next full read keeps its usage as deleted */ } }
+  if (opts.paths) for (const p of opts.paths) {
+    if (!allowed(p.path, p.tool)) continue; // a watcher can finish its stat after the folder was unticked
+    try { listed.push({ path: p.path, ...(await statPath(p.path, p.tool)), tool: p.tool }); } catch { /* gone: the next full read keeps its usage as deleted */ }
+  }
   else for (const src of sources) for (const f of await listFiles(src)) listed.push({ ...f, tool: src.tool });
   listed.sort((a, b) => b.mtimeMs - a.mtimeMs);
   let changed = false;
@@ -219,7 +223,7 @@ export async function scan(
     // A database that failed to read is tried again when it changes, and otherwise at most every RETRY_FAILED_MS.
     const due = old?.dbError ? Math.abs(now - (old.failedAt ?? 0)) >= RETRY_FAILED_MS : !!DB_FILE[f.tool];
     const recheck = !opts.quick && (old?.unchecked || due);
-    if (old && old.ino === f.ino && old.size === f.size && old.mtimeMs === f.mtimeMs && !recheck) {
+    if (old && (old.tool === f.tool || allowed(f.path, old.tool)) && old.ino === f.ino && old.size === f.size && old.mtimeMs === f.mtimeMs && !recheck) {
       done++;
       continue;
     }
@@ -304,7 +308,7 @@ export async function scan(
     if (seen.has(p)) continue;
     running.delete(p);
     const moved = cache.files[p].tool === "codex" && codexNames.has(basename(p));
-    if (!moved && sources.some((s) => inside(p, s.dir))) {
+    if (!moved && allowed(p, cache.files[p].tool)) {
       if (!cache.files[p].gone) { cache.set(p, { ...cache.files[p], gone: true }); changed = true; }
     } else {
       // A folder the user no longer allows: its usage leaves with it.
