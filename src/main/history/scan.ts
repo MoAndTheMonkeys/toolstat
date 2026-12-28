@@ -217,7 +217,10 @@ export async function scan(
   for (const f of listed) {
     seen.add(f.path);
     // A file back at a deleted file's path is read from the start.
-    const old = cache.files[f.path]?.gone ? undefined : cache.files[f.path];
+    const prev = cache.files[f.path];
+    // The person may have picked just one Kimi agent, below the session's state file.
+    const projectAllowed = f.tool !== "kimi" || allowed(kimiStatePath(f.path), "kimi");
+    const old = prev?.gone || (!projectAllowed && prev?.project) ? undefined : prev;
     // A tool's one database can change in place without moving its size or time, so every full read rereads it. A
     // folder of conversation databases is too large for that (agy's: over a gigabyte), and agy writes through the log.
     // A database that failed to read is tried again when it changes, and otherwise at most every RETRY_FAILED_MS.
@@ -267,7 +270,7 @@ export async function scan(
     }
     const entry: FileEntry = same
       ? { ...old!, codex: old!.codex ? structuredClone(old!.codex) : undefined, muse: old!.muse ? { ...old!.muse } : undefined }
-      : { tool: f.tool, size: 0, mtimeMs: 0, ino: f.ino, offset: 0, prefixHash: "", skipped: 0, lines: 0, codex: f.tool === "codex" ? newCodexState() : undefined, muse: f.tool === "muse" ? newMuseState() : undefined, project: sessionProject(f.tool, f.path) };
+      : { tool: f.tool, size: 0, mtimeMs: 0, ino: f.ino, offset: 0, prefixHash: "", skipped: 0, lines: 0, codex: f.tool === "codex" ? newCodexState() : undefined, muse: f.tool === "muse" ? newMuseState() : undefined, project: projectAllowed ? sessionProject(f.tool, f.path) : null };
     const counters = newCounters(), records: KeyedRecord[] = [];
     const session = f.tool === "kimi" ? kimiSession(f.path) : "";
     const tool = f.tool as LineTool;
@@ -418,13 +421,14 @@ export function startFolder(cwd: string | null, s: Starts): string | null {
 
 /** A Kimi wire file sits at <session>/agents/<agent>/wire.jsonl. */
 const kimiSession = (path: string) => basename(dirname(dirname(dirname(path))));
+const kimiStatePath = (path: string) => join(dirname(dirname(dirname(path))), "state.json");
 
 /** The working folder of a Grok or Kimi session, from where the file sits; null for other tools or when unknown. */
 export function sessionProject(tool: ToolId, path: string): string | null | undefined {
   if (tool === "grok") return grokProject(basename(dirname(dirname(path))));
   if (tool !== "kimi") return undefined;
   try {
-    const cwd = JSON.parse(readFileSync(join(dirname(dirname(dirname(path))), "state.json"), "utf8"))?.cwd;
+    const cwd = JSON.parse(readFileSync(kimiStatePath(path), "utf8"))?.cwd;
     return typeof cwd === "string" && cwd ? cwd : null;
   } catch { return null; }
 }

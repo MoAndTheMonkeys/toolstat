@@ -64,6 +64,23 @@ describe("Kimi Code history lines", () => {
 });
 
 describe("Grok and Kimi folders", () => {
+  it("leaves Kimi state outside the allowed folder alone", async () => {
+    const session = tmp(), agent = join(session, "agents", "main");
+    mkdirSync(agent, { recursive: true });
+    writeFileSync(join(session, "state.json"), JSON.stringify({ cwd: "/outside" }));
+    writeFileSync(join(agent, "wire.jsonl"), kimiUse(1000, 2, 3, 4) + "\n");
+    const db = new HistoryDb();
+    await scan(sourcesFor([{ path: agent, kind: "kimi", enabled: true }]), db);
+    expect([...db.merged().values()]).toMatchObject([{ project: null }]);
+    const first = new HistoryDb();
+    await scan(sourcesFor([{ path: session, kind: "kimi", enabled: true }]), first);
+    expect(first.change().added[0][1].project).toBe("/outside");
+    await scan(sourcesFor([{ path: agent, kind: "kimi", enabled: true }]), first);
+    expect(first.change().changed.map(([, r]) => r.project)).toEqual([null]);
+    first.close();
+    db.close();
+  });
+
   it("a scan files each session under its working folder and counts each response once", async () => {
     const grok = join(tmp(), "sessions"), kimi = join(tmp(), "sessions");
     const gs = join(grok, encodeURIComponent("F:\\Code\\app"), "01a1");
