@@ -25,6 +25,11 @@ export function childEnv(toolPath: string, extra: Record<string, string>): NodeJ
 /** A limits check's environment. `home` reads another of the tool's folders; without it the tool uses its own default, never one the app's launcher pointed at. */
 export function toolEnv(tool: LimitToolId, toolPath: string, home?: string, extra: Record<string, string> = {}): NodeJS.ProcessEnv {
   const { homeVar, quiet } = TOOLS[tool], env = childEnv(toolPath, { ...quiet, ...extra });
+  // On Windows the launcher can spell a sign-in variable in any case. The plain object above is case-sensitive.
+  if (win) for (const k of Object.keys(env)) {
+    const name = k.toUpperCase();
+    if (name !== k && (name === homeVar || TOOLS[tool].env?.includes(name))) { env[name] = env[k]; delete env[k]; }
+  }
   if (homeVar) { if (home) env[homeVar] = home; else delete env[homeVar]; }
   return env;
 }
@@ -74,7 +79,7 @@ export function spawnJson(path: string, args: string[], opts: { cwd: string; env
   let exited: ChildEnd | null = null;
   let cancelled = false;
   child.stdout!.setEncoding("utf8");
-  child.stdout!.on("data", (d: string) => {
+  const parse = (d: string) => {
     buf += d;
     let i: number;
     while ((i = buf.indexOf("\n")) >= 0) {
@@ -85,11 +90,13 @@ export function spawnJson(path: string, args: string[], opts: { cwd: string; env
       try { m = JSON.parse(line); } catch { continue; }
       for (const w of waiters.slice()) if (w.pred(m)) { waiters.splice(waiters.indexOf(w), 1); w.resolve(m); }
     }
-  });
+  };
+  child.stdout!.on("data", parse).once("end", () => { if (buf) parse("\n"); });
   child.stderr!.on("data", (d) => { if (err.length < 4000) err += String(d); });
   const onExit = (e: ChildEnd) => { if (exited) return; exited = e; for (const w of exitWaiters.splice(0)) w(e); };
   child.on("error", (e: NodeJS.ErrnoException) => onExit({ kind: "spawn", reason: e.code ?? e.message }));
-  child.on("exit", (code, sig) => onExit(cancelled ? { kind: "cancelled" } : sig ? { kind: "signal", signal: sig } : { kind: "status", code: code ?? 0 }));
+  // A one-shot command can exit before its last bytes and the end of stdout arrive.
+  child.on("close", (code, sig) => onExit(cancelled ? { kind: "cancelled" } : sig ? { kind: "signal", signal: sig } : { kind: "status", code: code ?? 0 }));
   child.stdin!.on("error", () => {});
   let stopping: Promise<void> | null = null;
   let ended: Promise<void> | null = null;

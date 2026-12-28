@@ -118,14 +118,14 @@ export const accountHash = (account: { email?: unknown; organization?: unknown }
 
 /**
  * Map a `get_usage` reply. `rate_limits_available: false` means the CLI has no plan reading: for a
- * subscriber that is a failed reading (offline), otherwise Claude Code has no plan sign-in.
+ * subscriber that is a failed reading (offline). A hub or API token can mask a saved plan sign-in.
  */
 export function normalizeClaudeUsage(reply: any, subscriber: boolean): LimitState {
   if (!reply || typeof reply !== "object") return { kind: "unrecognised", detail: "Claude Code answered the usage request with an unexpected shape." };
   if (reply.rate_limits_available === false) {
     return subscriber
       ? { kind: "error", detail: "Claude Code couldn't fetch your plan limits this time (offline, or its usage service didn't answer)." }
-      : { kind: "no-limits", detail: "Claude Code here has no Claude plan sign-in (it uses an API key or a token), so it reports no plan limits." };
+      : { kind: "no-limits", detail: "Claude Code isn't reporting plan limits. A hub or API token can hide them. To check your plan, switch Claude Code to your plan sign-in and press Retry." };
   }
   return normalizeClaudeReport({ rate_limits: reply.rate_limits }, subscriber);
 }
@@ -153,6 +153,7 @@ async function askClaude(toolPath: string, cwd: string, env: NodeJS.ProcessEnv, 
   const deadline = Date.now() + timeoutMs;
   const left = () => Math.max(1000, deadline - Date.now());
   let version: string | null = null;
+  let account: string | undefined;
   const control = async (id: string, request: object, what: string) => {
     const reply = p.next((m) => m?.type === "control_response" && m.response?.request_id === id, left(), what);
     p.send({ type: "control_request", request_id: id, request });
@@ -162,18 +163,21 @@ async function askClaude(toolPath: string, cwd: string, env: NodeJS.ProcessEnv, 
     const init = await control("toolstat-init", { subtype: "initialize" }, "its startup reply");
     if (init?.subtype !== "success") return { state: { kind: "error", detail: "Claude Code did not start its session." }, version };
     const info = init.response ?? {};
-    version = typeof info.claude_code_version === "string" ? info.claude_code_version : null;
+    version = typeof info.claude_code_version === "string" ? info.claude_code_version.match(/\d+\.\d+\.\d+/)?.[0] ?? null : null;
     // Signed out means neither a sign-in token nor an API key. A Console sign-in reports tokenSource "none"
     // with apiKeySource "/login managed key" (seen on 2.1.303); that account is signed in.
     const keySource = info.account?.apiKeySource;
     if (info.account?.tokenSource === "none" && (keySource == null || keySource === "none")) return { state: { kind: "signed-out", detail: "Claude Code has no sign-in on this computer." }, version };
+    account = hashKey && accountHash(info.account, hashKey);
     const usage = await control("toolstat-usage", { subtype: "get_usage", skipBehaviors: true }, "its usage reply");
-    if (usage?.subtype !== "success") return { state: /unsupported/i.test(String(usage?.error)) ? { kind: "old-version", detail: "This Claude Code version can't report its limits." } : { kind: "error", detail: `Claude Code couldn't read its usage: ${usage?.error ?? "no reason given"}` }, version };
+    if (usage?.subtype !== "success") return { state: /unsupported/i.test(String(usage?.error)) ? { kind: "old-version", detail: "This Claude Code version can't report its limits." } : { kind: "error", detail: `Claude Code couldn't read its usage: ${usage?.error ?? "no reason given"}` }, version, account };
     const state = normalizeClaudeUsage(usage.response, typeof info.account?.subscriptionType === "string");
-    const account = hashKey && accountHash(info.account, hashKey);
-    return { state, version, ...(account ? { account } : {}), ...(state.kind === "unrecognised" ? { fields: Object.keys(usage.response?.rate_limits ?? {}) } : {}) };
+    const limits = usage.response?.rate_limits;
+    const fields = state.kind === "unrecognised" && limits && typeof limits === "object" && !Array.isArray(limits)
+      ? Object.keys(limits).filter((k) => /^[a-z][a-z0-9_]{0,63}$/.test(k)).slice(0, 50) : undefined;
+    return { state, version, ...(account ? { account } : {}), ...(fields ? { fields } : {}) };
   } catch (e) {
-    return { state: failedState(p, e), version };
+    return { state: failedState(p, e), version, account };
   } finally {
     await p.stop();
   }

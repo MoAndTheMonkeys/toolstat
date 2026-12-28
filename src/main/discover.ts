@@ -38,8 +38,8 @@ export function kindOf(name: string, head: string): FolderKind | "unknown" | nul
   return TOKENS.test(head) ? "unknown" : null;
 }
 
-/** Whether a file name is one the tool writes its history under. */
-const sameTool = (kind: FolderKind, name: string): boolean => TOOLS[kind].file.test(name);
+/** Pi can read any JSONL name. Only its own timestamped names can skip recognition in a shared folder. */
+const sameTool = (kind: FolderKind, name: string): boolean => kind === "pi" ? /^\d{4}-\d\d-\d\dT[\d-]+Z_.*\.jsonl$/.test(name) : TOOLS[kind].file.test(name);
 
 const ROOT_NAME = (kind: FolderKind | "unknown"): string[] => (kind === "unknown" ? ["sessions", "projects"] : rootNames(kind));
 

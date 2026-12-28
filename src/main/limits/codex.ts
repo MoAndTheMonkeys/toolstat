@@ -12,7 +12,8 @@ const minsLabel = (m: number | null) =>
 export function normalizeCodexLimits(r: unknown): LimitState {
   if (!r || typeof r !== "object") return { kind: "unrecognised", detail: "Codex answered with an unexpected shape." };
   const res = r as any;
-  const snaps: [string, any][] = res.rateLimitsByLimitId && typeof res.rateLimitsByLimitId === "object" ? Object.entries(res.rateLimitsByLimitId) : res.rateLimits ? [["codex", res.rateLimits]] : [];
+  const snaps: [string, any][] = res.rateLimitsByLimitId && typeof res.rateLimitsByLimitId === "object" ? Object.entries(res.rateLimitsByLimitId) : [];
+  if (!snaps.length && res.rateLimits) snaps.push(["codex", res.rateLimits]);
   if (!snaps.length) return { kind: "no-limits", detail: "Codex reported no limit windows for this account." };
   const windows: LimitWindow[] = [];
   for (const [id, s] of snaps) {
@@ -46,6 +47,7 @@ export async function readCodexLimits(toolPath: string, cwd: string, appVersion:
     return reply;
   };
   let version: string | null = null;
+  let account: string | undefined;
   try {
     const init = await call("initialize", { clientInfo: { name: "toolstat", title: "Toolstat", version: appVersion }, capabilities: null });
     if (init.error) return { state: { kind: "error", detail: `Codex would not start: ${init.error.message ?? "error"}` }, version };
@@ -53,14 +55,15 @@ export async function readCodexLimits(toolPath: string, cwd: string, appVersion:
     p.send({ method: "initialized" });
     const acct = await call("account/read", { refreshToken: false });
     if (acct.error) return { state: { kind: "error", detail: `Codex account check failed: ${acct.error.message ?? "error"}` }, version };
-    if (acct.result && !acct.result.account) return { state: { kind: "signed-out", detail: "Codex has no sign-in on this computer." }, version };
+    if (acct.result?.account === null) return { state: { kind: "signed-out", detail: "Codex has no sign-in on this computer." }, version };
+    if (typeof acct.result?.account !== "object" || Array.isArray(acct.result.account)) return { state: { kind: "unrecognised", detail: "Codex answered the account check in an unexpected format." }, version };
     if (acct.result?.account?.type === "apiKey") return { state: { kind: "no-limits", detail: "Codex is using an API key, which has no plan limits." }, version };
+    account = hashKey && accountHash(acct.result?.account, hashKey);
     const rl = await call("account/rateLimits/read");
-    if (rl.error) return { state: { kind: "error", detail: `Codex limits unavailable: ${rl.error.message ?? "error"}` }, version };
-    const account = hashKey && accountHash(acct.result?.account, hashKey);
+    if (rl.error) return { state: { kind: "error", detail: `Codex limits unavailable: ${rl.error.message ?? "error"}` }, version, account };
     return { state: normalizeCodexLimits(rl.result), version, ...(account ? { account } : {}) };
   } catch (e) {
-    return { state: failedState(p, e), version };
+    return { state: failedState(p, e), version, account };
   } finally {
     await p.stop();
   }

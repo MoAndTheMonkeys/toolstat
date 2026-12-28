@@ -25,7 +25,11 @@ export function protectionOf(ss: SafeStorageLike, platform = process.platform): 
 export class KeyStore {
   constructor(private readonly store: JsonStore, private readonly ss: SafeStorageLike, private readonly platform = process.platform) {}
 
-  private read(): Partial<Record<string, Stored>> { return this.store.read<Partial<Record<string, Stored>>>(HUB_KEY_FILE, {}, (v): v is Partial<Record<string, Stored>> => !!v && typeof v === "object" && !Array.isArray(v)); }
+  private read(): Partial<Record<string, Stored>> {
+    const disk = this.store.read<Partial<Record<string, Stored>>>(HUB_KEY_FILE, {}, (v): v is Partial<Record<string, Stored>> => !!v && typeof v === "object" && !Array.isArray(v));
+    for (const [url, s] of Object.entries(disk)) if (typeof s?.enc !== "string" || typeof s.last4 !== "string" || s.last4.length !== 4) delete disk[url];
+    return disk;
+  }
 
   list(): { url: string; last4: string }[] {
     return Object.entries(this.read()).map(([url, s]) => ({ url, last4: s!.last4 }));

@@ -1,22 +1,30 @@
 // Find the installed tools, their folders and their sign-ins, from the tool table. A desktop launch often has a
 // minimal PATH, so the usual install folders are looked in too.
-import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { compareVersions, LIMIT_TOOLS, TOOLS } from "@shared/tool-table";
 import { folderKey, OFFERED_BEFORE_SEEN, TOOL_IDS, withKnownFolders, type DataFolder, type FolderCandidate, type LimitToolId, type ToolAccount, type ToolId, type ToolInfo } from "@shared/types";
-import { childEnv } from "./limits/proc";
+import { childEnv, spawnJson } from "./limits/proc";
 
 const win = process.platform === "win32", mac = process.platform === "darwin";
 // Windows has no execute bit: a file with a runnable extension is enough.
 const isExec = (p: string) => { try { const s = statSync(p); return s.isFile() && (win || (s.mode & 0o111) !== 0); } catch { return false; } };
 
 export function run(cmd: string, args: string[], opts: { timeout: number; env?: NodeJS.ProcessEnv }): Promise<string | null> {
-  const l = launch(cmd, args);
+  const p = spawnJson(cmd, args, { cwd: process.cwd(), env: opts.env ?? process.env, name: basename(cmd) });
   return new Promise((resolve) => {
-    execFile(l.cmd, l.args, { timeout: opts.timeout, env: opts.env, maxBuffer: 1 << 20, windowsHide: true, windowsVerbatimArguments: l.verbatim }, (err, stdout) => resolve(err ? null : String(stdout)));
+    let out = "", stopping = false;
+    const stop = () => {
+      if (stopping) return;
+      stopping = true;
+      clearTimeout(timer);
+      void p.stop().then(() => resolve(null));
+    };
+    const timer = setTimeout(stop, opts.timeout);
+    p.child.stdout!.on("data", (d: string) => { if (!stopping) { out += d; if (out.length > 1 << 20) stop(); } });
+    p.child.once("close", (code) => { clearTimeout(timer); if (!stopping) resolve(code === 0 ? out : null); });
   });
 }
 
@@ -190,7 +198,7 @@ const binDirs = () => (win
 export const locate = (tool: ToolId): string[] => locateCommand(TOOLS[tool].command, TOOLS[tool].bins);
 export function locateCommand(command: string, bins: string[] = []): string[] {
   const made = madeUpHome(), path = process.env[Object.keys(process.env).find((k) => k.toUpperCase() === "PATH") ?? "PATH"] ?? "";
-  const dirs = made ? [join(made, "bin")] : uniq([...path.split(delimiter).filter(Boolean), ...bins.flatMap((p) => expand(p)), ...binDirs()]);
+  const dirs = made ? [join(made, "bin")] : uniq([...path.split(delimiter).map((d) => win ? d.replace(/^"(.+)"$/, "$1") : d).filter(Boolean), ...bins.flatMap((p) => expand(p)), ...binDirs()]);
   const found = dirs.flatMap((dir) => candidates(command).map((n) => join(dir, n)).find(isExec) ?? []);
   return [...new Map(found.map((p) => { let real = p; try { real = realpathSync(p); } catch { /* the path itself */ } return [key(real), p] as const; }).reverse()).values()].reverse();
 }

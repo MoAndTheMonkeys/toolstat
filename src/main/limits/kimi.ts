@@ -3,7 +3,7 @@
 // made; no session starts, so no chat message and no model call. Probed live on Kimi Code 2.3.2.
 import { createServer } from "node:net";
 import type { LimitState, LimitWindow } from "@shared/types";
-import { failedState, spawnJson, toolEnv } from "./proc";
+import { endMessage, failedState, spawnJson, toolEnv } from "./proc";
 
 const LABEL: Record<string, { label: string; mins: number | null }> = {
   limit5h: { label: "Session (5 hours)", mins: 300 },
@@ -63,9 +63,10 @@ export async function readKimiLimits(toolPath: string, cwd: string, timeoutMs = 
       };
       p.child.stdout!.on("data", onData);
       p.child.stderr!.on("data", onData);
+      p.child.once("error", (e: NodeJS.ErrnoException) => { clearTimeout(t); reject(new Error(endMessage("Kimi Code", { kind: "spawn", reason: e.code ?? "unknown error" }, "its usage"))); });
       p.child.once("exit", (code) => { clearTimeout(t); reject(new Error(`Kimi Code exited with status ${code ?? 0} before starting its local server.`)); });
     });
-    const r = await fetch(`${ready.base}/api/v1/oauth/usage`, { headers: { Authorization: `Bearer ${ready.token}` }, signal: AbortSignal.any([AbortSignal.timeout(timeoutMs), ...(signal ? [signal] : [])]) });
+    const r = await fetch(`${ready.base}/api/v1/oauth/usage`, { redirect: "error", headers: { Authorization: `Bearer ${ready.token}` }, signal: AbortSignal.any([AbortSignal.timeout(timeoutMs), ...(signal ? [signal] : [])]) });
     if (r.status === 401 || r.status === 403) return { state: { kind: "signed-out", detail: "Kimi Code has no sign-in on this computer." }, version };
     if (r.status !== 200) return { state: { kind: "error", detail: `Kimi Code answered ${r.status} for its usage.` }, version };
     return { state: normalizeKimiUsage(await r.json().catch(() => null)), version };

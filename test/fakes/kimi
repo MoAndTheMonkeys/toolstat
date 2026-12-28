@@ -15,6 +15,7 @@ const usage = { code: 0, msg: "success", data: { kind: "ok", quota: { usages: { 
 http.createServer((req, res) => {
   log("REQ " + req.method + " " + req.url + " " + (req.headers.authorization === `Bearer ${token}` ? "auth-ok" : "auth-bad"));
   if (mode === "signed-out") { res.writeHead(401); return res.end("{}"); }
+  if (mode === "redirect" && req.url !== "/elsewhere") { res.writeHead(302, { Location: "/elsewhere" }); return res.end(); }
   res.writeHead(200, { "content-type": "application/json" });
   res.end(JSON.stringify(mode === "not-ok" ? { code: 0, data: { kind: "no_subscription" } } : usage));
 }).listen(port, "127.0.0.1", () => {

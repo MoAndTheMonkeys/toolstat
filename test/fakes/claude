@@ -29,7 +29,7 @@ process.stdin.on("data", (d) => {
     if (mode === "hang") continue;
     if (m.type === "control_request" && m.request.subtype === "initialize") {
       out({ type: "control_response", response: { subtype: "success", request_id: m.request_id, response: {
-        claude_code_version: "2.1.304",
+        claude_code_version: mode === "private-fields" ? "2.1.304 (user@example.com)" : "2.1.304",
         account: mode === "signed-out" ? { tokenSource: "none", apiProvider: "firstParty" } : mode === "console-key" ? { tokenSource: "none", apiKeySource: "/login managed key", apiProvider: "firstParty" } : mode === "null-limits" || mode === "empty" ? { apiKeySource: "ANTHROPIC_API_KEY", apiProvider: "firstParty" } : { subscriptionType: "Claude Max", ...(email ? { email, organization: "Org" } : {}) },
       } } });
       out({ type: "system", subtype: "init" });
@@ -52,6 +52,7 @@ process.stdin.on("data", (d) => {
           { kind: "weekly_scoped", group: "weekly", percent: 40, resets_at: "2026-10-20T14:00:00Z", scope: { model: { display_name: "Fable" } } },
         ] },
       };
+      if (mode === "private-fields") reply.rate_limits = { limits: "x", "user@example.com": {} };
       out({ type: "control_response", response: { subtype: "success", request_id: m.request_id, response: reply } });
     }
   }

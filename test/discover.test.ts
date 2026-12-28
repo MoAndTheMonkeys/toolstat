@@ -38,6 +38,13 @@ describe("recognising a history file", () => {
 });
 
 describe("searching a folder", () => {
+  it("finds Codex and Kimi under a shared sessions folder even when Pi is found first", async () => {
+    const root = tmp(), dir = join(root, "sessions");
+    put(join(dir, "2026-12-08T09-00-00-000Z_a1b2c3d4.jsonl"), pi);
+    put(join(dir, "2026", "rollout-a.jsonl"), codex);
+    put(join(dir, "other", "wire.jsonl"), kimi);
+    expect((await discover(root)).found.map((f) => [f.kind, f.files]).sort()).toEqual([["codex", 1], ["kimi", 1], ["pi", 1]]);
+  });
   it("finds each tool's history folder, including a second Claude Code home, and skips heavy folders", async () => {
     const home = tmp();
     put(join(home, ".claude", "projects", "F--app", "s1.jsonl"), claude);

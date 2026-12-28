@@ -77,6 +77,29 @@ describe("the hub connection", () => {
     await hub.connect("https://other.example", KEY, "r2");
     expect([s.state.url, s.keys.list().map((k) => k.url)]).toEqual(["https://other.example", ["https://other.example"]]);
   });
+  it("keeps old saved rows stable but separates a reused index across hubs, accounts and restarts", async () => {
+    let email = "one@example.com";
+    const saved = ["hub:claude:slot"], setupHub = setup({ url: URL_A, saved, answer: () => ({ status: 200, json: { files: [{ provider: "claude", auth_index: "slot", id: email, email }] } }) });
+    await setupHub.keys.save(URL_A, KEY, async () => ({ ok: true }));
+    const hub = setupHub.make();
+    await hub.connect(URL_A, KEY, "one");
+    expect(hub.entries[0].source).toBe(saved[0]);
+    const other = "https://other.example";
+    await hub.connect(other, KEY, "two");
+    const second = hub.entries[0].source;
+    expect(second).not.toBe(saved[0]);
+    expect(hub.entries[0].authIndex).toBe("slot");
+    email = "two@example.com";
+    await hub.connect(other, KEY, "three");
+    const third = hub.entries[0].source;
+    expect(third).not.toBe(second);
+    expect(third).not.toContain("@");
+    saved[0] = third;
+    const restart = setupHub.make();
+    await restart.connect(other, KEY, "again");
+    expect(restart.entries[0].source).toBe(third);
+    expect((await restart.read(third)).state.kind).toBe("rows");
+  });
 });
 
 describe("one check of an installed tool", () => {
@@ -104,6 +127,15 @@ describe("one check of an installed tool", () => {
       { at: expect.any(String), level: "info", event: "limit-check", tool: "codex", state: "rows", ms: expect.any(Number), version: "0.163.0" },
     ]);
     expect(r.s.logged()).not.toContain("@");
+  });
+
+  it("an unexpected Claude version or field name cannot put an email in the log or diagnostics", async () => {
+    process.env.FAKE_MODE = "private-fields";
+    const r = reader();
+    const reply = await r.run("claude");
+    expect(reply.state.kind).toBe("unrecognised");
+    expect(r.s.logged()).not.toContain("@");
+    expect(JSON.stringify(reply)).not.toContain("@");
   });
 
   it("a second Claude Code folder is not the default sign-in, and a missing tool starts and logs nothing", async () => {

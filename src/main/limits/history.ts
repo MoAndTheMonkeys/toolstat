@@ -38,10 +38,12 @@ export class LimitHistory {
     let changed = false;
     for (const st of Object.values(limits)) {
       const g = st.lastGood;
-      if (g?.state.kind !== "rows" || now - timeOf(g) > KEEP_MS) continue;
+      if (g?.state.kind !== "rows" || timeOf(g) > now || now - timeOf(g) > KEEP_MS) continue;
       for (const w of g.state.windows) {
         if (w.usedPercent == null) continue;
         const list = (this.points[keyOf(st.source, g, w.id)] ??= []);
+        // After a clock correction, future points would block every new reading until the clock caught up.
+        while (list.length && list[list.length - 1].at > now) { list.pop(); changed = true; }
         const last = list[list.length - 1];
         if (last && (last.at >= timeOf(g) || (now - last.at <= KEEP_MS && repeats(last, w.usedPercent, w.resetsAt)))) continue;
         list.push({ at: timeOf(g), used: w.usedPercent, resetsAt: w.resetsAt });

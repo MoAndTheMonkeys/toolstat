@@ -46,6 +46,10 @@ function fakeHub(reply: (s: Sent) => { status: number; json: unknown } | Error) 
 const windows = (s: LimitState) => (s.kind === "rows" ? s.windows.map((w) => [w.id, w.usedPercent]) : s);
 
 describe("hub usage pages read as the direct route's windows", () => {
+  it("keeps named Claude model windows when the hub sends no limits array", () => {
+    const state = normalizeHubClaude({ five_hour: { utilization: 25 }, model_scoped: [{ display_name: "Fable", utilization: 72 }] });
+    expect(windows(state)).toEqual([["session:0", 25], ["weekly_scoped:Fable", 72]]);
+  });
   it("Claude: session, weekly and weekly Fable, with the same ids the direct route uses, and no credits row for credits never turned on", () => {
     const s = normalizeHubClaude(fixture("claude.json").body);
     expect(windows(s)).toEqual([["session:0", 10], ["weekly_all:1", 20], ["weekly_scoped:Fable", 10]]);
@@ -122,6 +126,11 @@ describe("hub usage pages read as the direct route's windows", () => {
 });
 
 describe("hub account list", () => {
+  it("rejects two different accounts at one index instead of showing the first one's readings twice", async () => {
+    const files = ["a", "b"].map((id) => ({ id, provider: "claude", auth_index: "same" }));
+    const { f } = fakeHub(() => ({ status: 200, json: { files } }));
+    await expect(listHubAccounts(HUB, f)).rejects.toThrow(/same index/);
+  });
   it("lists every switched-on account but Meta's, named by label", async () => {
     const files = fixture("accounts.json");
     files.files.push({ ...files.files[1], id: "off@example.com", auth_index: "off-1", disabled: true });
@@ -236,6 +245,35 @@ describe("a hub that doesn't answer at start", () => {
 });
 
 describe("hub failures, in plain words and without the key", () => {
+  it("a hub that stalls partway through the body reports a timeout, not bad JSON", async () => {
+    const timer = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(timer.signal);
+    try {
+      const f: HubFetch = async () => new Response(new ReadableStream({
+        pull(c) { timer.abort(); c.error(timer.signal.reason); },
+      }));
+      await expect(listHubAccounts(HUB, f)).rejects.toThrow(/15 seconds/);
+    } finally { timeout.mockRestore(); }
+  });
+  it("stops a huge streamed account list without reading it to the end", async () => {
+    let stopped = false, chunks = 0;
+    const chunk = new Uint8Array(1024 * 1024).fill(32);
+    const f: HubFetch = async () => new Response(new ReadableStream({
+      pull(c) {
+        if (chunks++ < 12) c.enqueue(chunk);
+        else { c.enqueue(new TextEncoder().encode('{"files":[]}')); c.close(); }
+      },
+      cancel() { stopped = true; },
+    }));
+    await expect(listHubAccounts(HUB, f)).rejects.toThrow(/too large/);
+    expect(stopped).toBe(true);
+  });
+  it("closes an unused reply before trying the older address, and closes a refusal too", async () => {
+    let closed = 0;
+    const f: HubFetch = async (url) => new Response(new ReadableStream({ cancel() { closed++; } }), { status: url.includes("/v8/") ? 404 : 401 });
+    await expect(listHubAccounts(HUB, f)).rejects.toThrow(/refused/);
+    expect(closed).toBe(2);
+  });
   const errors: string[] = [];
   const failure = async (p: Promise<unknown>) => { const e = await p.then(() => null, (x: Error) => x.message); errors.push(String(e)); return e; };
 

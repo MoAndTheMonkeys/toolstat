@@ -11,7 +11,7 @@ import { normalizeCodexLimits } from "./codex";
 import { normalizeGrokBilling } from "./grok";
 import { normalizeKimiUsage } from "./kimi";
 
-export type HubFetch = (url: string, init: { method: "GET" | "POST"; headers: Record<string, string>; body?: string; redirect: "error"; signal: AbortSignal }) => Promise<{ status: number; json(): Promise<unknown> }>;
+export type HubFetch = (url: string, init: { method: "GET" | "POST"; headers: Record<string, string>; body?: string; redirect: "error"; signal: AbortSignal }) => Promise<{ status: number; body?: ReadableStream<Uint8Array> | null; json(): Promise<unknown> }>;
 export interface Hub { url: string; key: string }
 /** A listed account with what reading it needs; only its `HubAccount` part leaves the main process. */
 export interface HubEntry extends HubAccount { authIndex: string; email?: string; chatgptAccountId?: string; projectId?: string; seeded?: true }
@@ -53,6 +53,7 @@ const HUB_PATHS: Record<string, readonly string[]> = {
 const API_CALL_FIELDS = new Set(["auth_index", "method", "url", "header", "data"]);
 const AUTH_INDEX = /^[\w-]{1,64}$/;
 const TIMEOUT_MS = 15_000;
+const MAX_REPLY_BYTES = 8 * 1024 * 1024;
 
 const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === "object" && !Array.isArray(v);
 const text = (v: unknown): string | undefined => (typeof v === "string" && v ? v : undefined);
@@ -105,7 +106,7 @@ export async function hubCall(hub: Hub, path: string, body: unknown, f: HubFetch
   const timeout = AbortSignal.timeout(TIMEOUT_MS);
   const send = async (address: string) => {
     try {
-      return await f(new URL(address, hub.url).toString(), {
+      const response = await f(new URL(address, hub.url).toString(), {
         method: body === undefined ? "GET" : "POST",
         headers: { Authorization: `Bearer ${hub.key}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -113,6 +114,8 @@ export async function hubCall(hub: Hub, path: string, body: unknown, f: HubFetch
         redirect: "error",
         signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       });
+      if (response.status < 200 || response.status >= 300) void response.body?.cancel().catch(() => {});
+      return response;
     } catch (e) {
       if (timeout.aborted) throw new HubError(`The hub didn't answer within ${TIMEOUT_MS / 1000} seconds.`);
       const code = (e as { cause?: { code?: unknown } })?.cause?.code;
@@ -125,18 +128,41 @@ export async function hubCall(hub: Hub, path: string, body: unknown, f: HubFetch
   if (r.status === 401) throw new HubError("The hub refused the management key.");
   if (r.status === 403 || r.status === 404) throw new HubError("The hub doesn't allow management from this computer. Turn on remote-management.allow-remote in its CLIProxyAPI config.");
   if (r.status < 200 || r.status >= 300) throw new HubError(`The hub answered HTTP ${r.status}.`);
-  try { return await r.json(); } catch { throw new HubError("The hub's reply wasn't in the expected form."); }
+  try {
+    if (!r.body) return await r.json();
+    // Count the decoded bytes, including replies sent without a Content-Length.
+    const reader = r.body.getReader(), chunks: Uint8Array[] = [];
+    let bytes = 0;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > MAX_REPLY_BYTES) {
+        void reader.cancel().catch(() => {});
+        throw new HubError("The hub's reply was too large to read.");
+      }
+      chunks.push(value);
+    }
+    return JSON.parse(new TextDecoder().decode(Buffer.concat(chunks, bytes)));
+  } catch (e) {
+    if (e instanceof HubError) throw e;
+    if (timeout.aborted) throw new HubError(`The hub didn't finish its reply within ${TIMEOUT_MS / 1000} seconds.`);
+    throw new HubError("The hub's reply wasn't in the expected form.");
+  }
 }
 
 /** The hub's switched-on accounts of the tools Toolstat reads through it. */
 export async function listHubAccounts(hub: Hub, f?: HubFetch): Promise<HubEntry[]> {
   const body = await hubCall(hub, "auth-files", undefined, f);
   if (!isObj(body) || !Array.isArray(body.files)) throw new HubError("The hub's account list wasn't in the expected form.");
+  const indices = new Set<string>();
   return body.files.flatMap((a): HubEntry[] => {
     // `status` is not checked: it can say "disabled" for an account that still reads.
     const tool = isObj(a) && a.disabled !== true ? PROVIDER.get(a.provider) : undefined;
     // The index names the account on disk, where an email never goes; the hub's own id is the sign-in's file name.
     if (!tool || !text(a.id) || typeof a.auth_index !== "string" || !AUTH_INDEX.test(a.auth_index)) return [];
+    if (indices.has(a.auth_index)) throw new HubError("The hub listed two accounts with the same index. Check the accounts on the hub.");
+    indices.add(a.auth_index);
     const email = text(a.email), chatgptAccountId = text(a.id_token?.chatgpt_account_id), projectId = text(a.project_id);
     return [{ source: `hub:${tool}:${a.auth_index}`, tool, name: text(a.label) ?? email ?? a.id, authIndex: a.auth_index, ...(email ? { email } : {}), ...(chatgptAccountId ? { chatgptAccountId } : {}), ...(projectId ? { projectId } : {}) }];
   });
@@ -172,7 +198,7 @@ export const hubRetryMs = (failures: number, intervalMin: number): number => (fa
 /** limits.json: each source's last good reading, and the readings of `saved` that `keep` names, such as a hidden account's. */
 export function limitsToSave(limits: Record<LimitSourceId, ToolLimitStatus>, saved: Partial<Record<LimitSourceId, LimitReading | null>>, keep: (source: LimitSourceId) => boolean): Partial<Record<LimitSourceId, LimitReading | null>> {
   const out: Partial<Record<LimitSourceId, LimitReading | null>> = Object.fromEntries(Object.values(limits).map((s) => [s.source, s.lastGood]));
-  for (const s of Object.keys(saved) as LimitSourceId[]) if (keep(s)) out[s] ??= saved[s];
+  for (const s of Object.keys(saved) as LimitSourceId[]) if (!(s in out) && keep(s)) out[s] = saved[s];
   return out;
 }
 
@@ -183,7 +209,7 @@ export function normalizeHubClaude(body: unknown): LimitState {
   const model_scoped = (Array.isArray(limits) ? limits : [])
     .filter((r) => r?.kind === "weekly_scoped" && typeof r.scope?.model?.display_name === "string")
     .map((r) => ({ display_name: r.scope.model.display_name, utilization: r.percent, resets_at: r.resets_at }));
-  return normalizeClaudeReport({ rate_limits: { ...named, model_scoped } }, true);
+  return normalizeClaudeReport({ rate_limits: model_scoped.length ? { ...named, model_scoped } : named }, true);
 }
 
 /** ChatGPT's usage page, read as Codex's own rate-limit snapshot. */
@@ -213,7 +239,7 @@ export function normalizeHubAntigravity(body: unknown): LimitState {
     if (!isObj(b) || b.disabled === true || !text(b.bucketId) || !fin(b.remainingFraction)) return [];
     const [label, mins] = AG_WINDOW.get(b.window) ?? [text(b.displayName) ?? "Quota", null];
     const reset = Date.parse(b.resetTime);
-    return [{ id: `ag:${b.bucketId}`, label: [label, text(g.displayName)].filter(Boolean).join(", "), usedPercent: Math.max(0, Math.min(100, (1 - b.remainingFraction) * 100)), resetsAt: Number.isFinite(reset) ? reset : null, windowMins: mins }];
+    return [{ id: `ag:${b.bucketId}`, label: [label, text(g.displayName)].filter(Boolean).join(", "), usedPercent: Math.max(0, Math.min(100, (1 - b.remainingFraction) * 100)), resetsAt: reset > 0 ? reset : null, windowMins: mins }];
   }));
   return windows.length ? { kind: "rows", windows } : { kind: "no-limits", detail: "Antigravity reported no quota for this account." };
 }

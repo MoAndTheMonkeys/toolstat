@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { CLAUDE_ARGS, CLAUDE_FRESHNESS, readClaudeLimits } from "../src/main/limits/claude";
-import { readCodexLimits } from "../src/main/limits/codex";
+import { normalizeCodexLimits, readCodexLimits } from "../src/main/limits/codex";
 import { readMuseLimits } from "../src/main/limits/muse";
 import { Poller } from "../src/main/limits/poller";
 import { readAtText } from "../src/shared/limit-freshness";
@@ -149,6 +149,16 @@ describe("failed checks read as plain sentences", () => {
 });
 
 describe("Codex adapter (fake app-server)", () => {
+  it("an unrecognised account reply never asks the person to sign in again", async () => {
+    const f = withFake("unknown-account");
+    const r = await readCodexLimits(fake("codex"), f.cwd, "0.1.0");
+    expect(r.state.kind).toBe("unrecognised");
+    expect(f.log()).not.toContain("rateLimits");
+  });
+  it("keeps the main Codex window when the optional list of limits is empty", () => {
+    const rateLimits = { primary: { usedPercent: 37, windowDurationMins: 300 } };
+    expect(normalizeCodexLimits({ rateLimits, rateLimitsByLimitId: {} })).toEqual(normalizeCodexLimits({ rateLimits }));
+  });
   it("sends only read methods and keeps an absent window absent", async () => {
     const f = withFake("rows");
     const r = await readCodexLimits(fake("codex"), f.cwd, "0.1.0");
@@ -175,7 +185,9 @@ describe("Codex adapter (fake app-server)", () => {
   });
   it("reports a server error as an error state", async () => {
     const f = withFake("error");
-    expect((await readCodexLimits(fake("codex"), f.cwd, "0.1.0")).state.kind).toBe("error");
+    const r = await readCodexLimits(fake("codex"), f.cwd, "0.1.0", 30_000, undefined, Buffer.alloc(32, 7));
+    expect(r.state.kind).toBe("error");
+    expect(r.account).toMatch(/^[0-9a-f]{16}$/);
   });
 });
 
@@ -427,11 +439,22 @@ describe("Poller", () => {
 });
 
 describe("Muse limit check (fake muse usage --json)", () => {
+  it("reads a complete Muse reply even when the last line has no newline", async () => {
+    const f = withFake("cli-no-newline");
+    expect((await readMuseLimits(fake("muse"), f.cwd, 3000)).state.kind).toBe("rows");
+  });
   it("shows Muse's own reason when the account has no reading", async () => {
     const f = withFake("cli-empty");
     const r = await readMuseLimits(fake("muse"), f.cwd, 5000);
     expect(r.state).toEqual({ kind: "no-limits", transient: true, detail: "Muse's service has no limit reading for this account right now. Muse says: the server sent no usage data for this subscription; this can happen before your first use in a new window." });
     expect(f.log().trim()).toBe('ARGS ["usage","--json"]');
+  });
+  it("keeps the time of a cached Muse allowance distinct from today's check", () => {
+    const asOf = new Date(2026, 11, 1, 8).getTime(), observedAt = asOf + 26 * 3600e3;
+    const text = readAtText({ tool: "muse", observedAt, freshness: { kind: "reported", asOf }, state: { kind: "rows", windows: [] }, toolVersion: null });
+    expect(text).toContain(fmtClock(asOf));
+    expect(text).toContain("Dec 1");
+    expect(text).toContain(fmtClock(observedAt));
   });
   it("a Muse without the usage command says to update it, and nothing else is asked", async () => {
     const f = withFake("old");
