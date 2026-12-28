@@ -106,6 +106,15 @@ describe("one check of an installed tool", () => {
     expect(r.s.logged()).not.toContain("@");
   });
 
+  it("an unexpected Claude version or field name cannot put an email in the log or diagnostics", async () => {
+    process.env.FAKE_MODE = "private-fields";
+    const r = reader();
+    const reply = await r.run("claude");
+    expect(reply.state.kind).toBe("unrecognised");
+    expect(r.s.logged()).not.toContain("@");
+    expect(JSON.stringify(reply)).not.toContain("@");
+  });
+
   it("a second Claude Code folder is not the default sign-in, and a missing tool starts and logs nothing", async () => {
     process.env.FAKE_MODE = "rows";
     const r = reader();

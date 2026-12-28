@@ -162,7 +162,7 @@ async function askClaude(toolPath: string, cwd: string, env: NodeJS.ProcessEnv, 
     const init = await control("toolstat-init", { subtype: "initialize" }, "its startup reply");
     if (init?.subtype !== "success") return { state: { kind: "error", detail: "Claude Code did not start its session." }, version };
     const info = init.response ?? {};
-    version = typeof info.claude_code_version === "string" ? info.claude_code_version : null;
+    version = typeof info.claude_code_version === "string" ? info.claude_code_version.match(/\d+\.\d+\.\d+/)?.[0] ?? null : null;
     // Signed out means neither a sign-in token nor an API key. A Console sign-in reports tokenSource "none"
     // with apiKeySource "/login managed key" (seen on 2.1.303); that account is signed in.
     const keySource = info.account?.apiKeySource;
@@ -171,7 +171,10 @@ async function askClaude(toolPath: string, cwd: string, env: NodeJS.ProcessEnv, 
     if (usage?.subtype !== "success") return { state: /unsupported/i.test(String(usage?.error)) ? { kind: "old-version", detail: "This Claude Code version can't report its limits." } : { kind: "error", detail: `Claude Code couldn't read its usage: ${usage?.error ?? "no reason given"}` }, version };
     const state = normalizeClaudeUsage(usage.response, typeof info.account?.subscriptionType === "string");
     const account = hashKey && accountHash(info.account, hashKey);
-    return { state, version, ...(account ? { account } : {}), ...(state.kind === "unrecognised" ? { fields: Object.keys(usage.response?.rate_limits ?? {}) } : {}) };
+    const limits = usage.response?.rate_limits;
+    const fields = state.kind === "unrecognised" && limits && typeof limits === "object" && !Array.isArray(limits)
+      ? Object.keys(limits).filter((k) => /^[a-z][a-z0-9_]{0,63}$/.test(k)).slice(0, 50) : undefined;
+    return { state, version, ...(account ? { account } : {}), ...(fields ? { fields } : {}) };
   } catch (e) {
     return { state: failedState(p, e), version };
   } finally {
