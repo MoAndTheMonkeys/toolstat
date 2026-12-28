@@ -65,6 +65,24 @@ describe("SQLite history (OpenCode and Hermes Agent)", () => {
     expect(JSON.stringify(records)).not.toMatch(/private|secret|sk-should/);
   });
 
+  it("skips an out-of-range integer without losing other OpenCode replies", () => {
+    const dir = tmp(), db = opencodeDb(dir);
+    db.exec("update session_message set data = json_set(data, '$.tokens.output', 1152921504606846976) where id = 'm3'");
+    db.close();
+    const { records, skipped } = readDb("opencode", join(dir, "opencode.db"));
+    expect(records.map((r) => r.key)).toEqual(["opencode:m1", "opencode:m6"]);
+    expect(skipped).toBe(2);
+  });
+
+  it("skips a Hermes time that overflows when converted to milliseconds", () => {
+    const dir = tmp(), db = hermesDb(dir);
+    db.exec("update session_model_usage set last_seen = 1000000000000000 where task = ''");
+    db.close();
+    const { records, skipped } = readDb("hermes", join(dir, "state.db"));
+    expect(records.map((r) => r.input)).toEqual([40]);
+    expect(skipped).toBe(1);
+  });
+
   it("skips a broken OpenCode message and keeps reading the others", () => {
     const dir = tmp(), db = opencodeDb(dir);
     db.exec("update session_message set data = '{' where id = 'm3'");

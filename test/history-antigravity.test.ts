@@ -29,6 +29,15 @@ describe("Antigravity history (agy conversation databases)", () => {
     expect(JSON.stringify(records)).not.toMatch(/private|secret|Display/);
   });
 
+  it("skips a time that overflows when converted to milliseconds", () => {
+    const d = tmp(), db = agyDb(d, CASCADE, PROJ, true);
+    db.prepare("update steps set metadata = ? where idx = 1").run(agyStep({ made: 10 ** 15, usage: stats({ input: 2, output: 1 }) }));
+    db.close();
+    const { records, skipped } = readDb("antigravity", join(d, `${CASCADE}.db`));
+    expect(records.map((r) => r.input)).toEqual([50]);
+    expect(skipped).toBe(3);
+  });
+
   it("a call whose model number no generator names reads as unknown", () => {
     const d = tmp(), db = agyDb(d, CASCADE, PROJ, true);
     db.exec("delete from gen_metadata");

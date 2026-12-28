@@ -15,7 +15,10 @@ export const DB_FILE: Partial<Record<ToolId, string>> = { opencode: "opencode.db
 /** Tools that keep one database per conversation: every `*.db` file in the folder is one. */
 export const DB_PER_FILE: ReadonlySet<ToolId> = new Set<ToolId>(["antigravity"]);
 
-const n = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
+const n = (v: unknown): number | null => {
+  const value = typeof v === "bigint" ? Number(v) : v;
+  return typeof value === "number" && value >= 0 && value <= Number.MAX_SAFE_INTEGER ? value : null;
+};
 
 // OpenCode's input already excludes cache reads and writes, and its output excludes reasoning, which is billed as output.
 const OPENCODE = `select m.id, m.time_created,
@@ -91,22 +94,26 @@ function withDb<T>(path: string, read: (db: DatabaseSync) => T): T {
 export function readDb(tool: ToolId, path: string): { records: KeyedRecord[]; rows: number; skipped: number } {
   return withDb(path, (db) => {
     if (tool === "antigravity") return readAntigravity(db, path);
+    // Reading an unsafe integer as a number throws before we can skip the damaged row.
+    const statement = db.prepare(tool === "opencode" ? OPENCODE : HERMES);
+    statement.setReadBigInts(true);
     const records: KeyedRecord[] = [];
     let skipped = 0, rows = 0;
     if (tool === "opencode") {
-      for (const r of db.prepare(OPENCODE).all() as Record<string, unknown>[]) {
+      for (const r of statement.iterate()) {
         rows++;
         const input = n(r.input), output = n(r.output), ts = n(r.ts) ?? n(r.time_created);
         if (input == null || output == null || ts == null) { skipped++; continue; }
         const cacheRead = n(r.cache_read), cacheWrite = n(r.cache_write), out = output + (n(r.reasoning) ?? 0);
+        if (n(out) == null) { skipped++; continue; }
         if (input + out + (cacheRead ?? 0) + (cacheWrite ?? 0) === 0) continue;
         records.push({ key: `opencode:${r.id}`, ts, tool, model: typeof r.model === "string" && r.model ? r.model : "unknown", project: typeof r.directory === "string" && r.directory ? r.directory : null, input, cacheRead, cacheWrite, cacheWrite1h: 0, output: out });
       }
     } else if (tool === "hermes") {
-      for (const r of db.prepare(HERMES).all() as Record<string, unknown>[]) {
+      for (const r of statement.iterate()) {
         rows++;
         const input = n(r.input_tokens), output = n(r.output_tokens), last = n(r.last_seen);
-        if (input == null || output == null || last == null) { skipped++; continue; }
+        if (input == null || output == null || last == null || n(last * 1000) == null) { skipped++; continue; }
         const cacheRead = n(r.cache_read_tokens), cacheWrite = n(r.cache_write_tokens);
         if (input + output + (cacheRead ?? 0) + (cacheWrite ?? 0) === 0) continue;
         records.push({ key: `hermes:${r.session_id}:${r.model}:${r.billing_provider}:${r.billing_base_url}:${r.billing_mode}:${r.task}`, ts: Math.round(last * 1000), tool, model: typeof r.model === "string" && r.model ? r.model : "unknown", project: typeof r.cwd === "string" && r.cwd ? r.cwd : null, input, cacheRead, cacheWrite, cacheWrite1h: 0, output });

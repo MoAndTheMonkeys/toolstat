@@ -35,6 +35,13 @@ describe("Grok history lines", () => {
     expect(rs[0].input + rs[0].cacheRead! + rs[0].cacheWrite! + rs[0].output).toBe(95000 + 700);
   });
 
+  it("skips a time that overflows when converted to milliseconds", () => {
+    const d = JSON.parse(grokTurn("s1-3", 1000, { m: usage(2, 1, 0) }));
+    delete d.params._meta.agentTimestampMs;
+    d.timestamp = 10 ** 15;
+    expect(parseGrokLine(JSON.stringify(d), null, newCounters())).toEqual([]);
+  });
+
   it("other updates are not usage, and a turn without models counts as incomplete", () => {
     const c = newCounters();
     expect(parseGrokLine(JSON.stringify({ params: { update: { sessionUpdate: "agent_message_chunk" } } }), null, c)).toEqual([]);

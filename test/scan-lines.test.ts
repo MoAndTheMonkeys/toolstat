@@ -50,6 +50,15 @@ it("reads Claude, Kimi and Pi records with spaces around JSON colons", async () 
   db.close();
 });
 
+it("an out-of-range token count cannot stop the whole history read", async () => {
+  const d = tmp(), db = new HistoryDb();
+  writeFileSync(join(d, "s.jsonl"), line("good", 7) + line("broken", 2 ** 60));
+  await scan(src(d), db);
+  expect(db.change().added.map(([, r]) => r.output)).toEqual([7]);
+  expect(db.files[join(d, "s.jsonl")].skipped).toBe(1);
+  db.close();
+});
+
 describe("long lines", () => {
   it("a 20 MB single line reads as one record", async () => {
     const d = tmp();

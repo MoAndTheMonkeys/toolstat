@@ -62,7 +62,7 @@ const text = (b: Uint8Array, f: Field) => Buffer.from(b.buffer, b.byteOffset + f
 function millis(b: Uint8Array, f: Field): number | null {
   let sec = 0, nanos = 0;
   for (const x of fields(b, f.s, f.e)) { if (x.n === 1 && x.wire === 0) sec = exact(x.v); else if (x.n === 2 && x.wire === 0) nanos = exact(x.v); }
-  return sec > 0 ? sec * 1000 + Math.floor(nanos / 1e6) : null;
+  return sec > 0 ? exact(sec * 1000 + Math.floor(nanos / 1e6)) : null;
 }
 
 /** ModelUsageStats: 1 model enum, 2 uncached input, 3 output with thinking, 4 cache write, 5 cache read. Absent is zero. */

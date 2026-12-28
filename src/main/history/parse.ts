@@ -10,7 +10,7 @@ export interface KeyedRecord extends UsageRecord {
   copied?: true;
 }
 
-const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
+const num = (v: unknown): number | null => (typeof v === "number" && v >= 0 && v <= Number.MAX_SAFE_INTEGER ? v : null);
 const str = (v: unknown): string | null => (typeof v === "string" && v.length > 0 ? v : null);
 const time = (v: unknown): number | null => {
   if (typeof v !== "string") return null;
@@ -299,7 +299,7 @@ export function parseGrokLine(line: string, project: string | null, c: ParseCoun
   const up = d?.params?.update;
   if (up?.sessionUpdate !== "turn_completed") return [];
   const id = str(d.params?._meta?.eventId) ?? str(d?._meta?.eventId);
-  const ts = num(d.params?._meta?.agentTimestampMs) ?? num(d?._meta?.agentTimestampMs) ?? (num(d.timestamp) == null ? null : d.timestamp * 1000);
+  const ts = num(d.params?._meta?.agentTimestampMs) ?? num(d?._meta?.agentTimestampMs) ?? (num(d.timestamp) == null ? null : num(d.timestamp * 1000));
   const byModel: Record<string, any> = up.usage?.modelUsage && typeof up.usage.modelUsage === "object" ? up.usage.modelUsage : {};
   if (!id || ts == null || !Object.keys(byModel).length) return incomplete(c) ?? [];
   const out: KeyedRecord[] = [];
