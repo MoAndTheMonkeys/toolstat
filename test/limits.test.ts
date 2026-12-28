@@ -437,6 +437,13 @@ describe("Muse limit check (fake muse usage --json)", () => {
     expect(r.state).toEqual({ kind: "no-limits", transient: true, detail: "Muse's service has no limit reading for this account right now. Muse says: the server sent no usage data for this subscription; this can happen before your first use in a new window." });
     expect(f.log().trim()).toBe('ARGS ["usage","--json"]');
   });
+  it("keeps the time of a cached Muse allowance distinct from today's check", () => {
+    const asOf = new Date(2026, 11, 1, 8).getTime(), observedAt = asOf + 26 * 3600e3;
+    const text = readAtText({ tool: "muse", observedAt, freshness: { kind: "reported", asOf }, state: { kind: "rows", windows: [] }, toolVersion: null });
+    expect(text).toContain(fmtClock(asOf));
+    expect(text).toContain("Dec 1");
+    expect(text).toContain(fmtClock(observedAt));
+  });
   it("a Muse without the usage command says to update it, and nothing else is asked", async () => {
     const f = withFake("old");
     expect((await readMuseLimits(fake("muse"), f.cwd, 5000)).state).toEqual({ kind: "old-version", detail: "This version of Muse can't report its limits." });
