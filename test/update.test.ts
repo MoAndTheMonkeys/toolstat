@@ -119,6 +119,27 @@ it("says at the next start that an update did not install, and offers it again",
 });
 
 const available = (base: string) => ({ status: 200, json: release("1.2.0", base) });
+it("gives up a download that stands still, so the person can try again", async () => {
+  const t = await setup(available, null, undefined, undefined, undefined, { stallMs: 300, file: (s) => { s.writeHead(200, { "content-length": body.length }); s.write(body.subarray(0, 4)); } });
+  await t.u.start();
+  await t.u.install();
+  expect(t.u.state).toMatchObject({ phase: "ready", problem: "The update did not finish. Nothing was changed." });
+  expect(t.app()).toBe("the old app");
+}, 5000);
+
+it("keeps a slow download that still moves", async () => {
+  const piece = Buffer.alloc(100_000, "new "), pieces = 8;
+  const t = await setup(available, null, undefined, listOf("1.2.0", Buffer.concat(Array(pieces).fill(piece))), undefined, { stallMs: 900, file: async (s) => {
+    s.writeHead(200, { "content-length": piece.length * pieces });
+    for (let i = 0; i < pieces; i++) { s.write(piece); await new Promise((r) => setTimeout(r, 300)); }
+    s.end();
+  } });
+  await t.u.start();
+  await t.u.install();
+  expect(t.app().slice(0, 4)).toBe("new ");
+  expect(t.quits).toEqual([true]);
+});
+
 it("asks for everything through the network it is given", async () => {
   const web = vi.fn(fetch), t = await setup(available, null, undefined, undefined, undefined, { fetch: web });
   vi.stubGlobal("fetch", () => { throw new Error("not the way out"); });

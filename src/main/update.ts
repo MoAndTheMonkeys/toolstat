@@ -14,7 +14,9 @@ import { RELEASE_KEY, REPO, SIGNATURE, signedSums, SUMS, updateFile, type Instal
 import { launch } from "./tools";
 
 const FEED = `https://api.github.com/repos/${REPO}/releases/latest`;
-const CHECK_TIMEOUT_MS = 15_000, DOWNLOAD_TIMEOUT_MS = 30 * 60e3;
+const CHECK_TIMEOUT_MS = 15_000;
+/** A download may take as long as the line needs, but not stand still for longer than this. */
+const STALL_MS = 60_000;
 
 interface Asset { name: string; size: number; url: string }
 export interface Release { version: string; note: string; page: string; asset: Asset; sums: string; signature: string }
@@ -87,8 +89,9 @@ export interface UpdaterOptions {
   feed?: string;
   /** The way to the network; Node's own when absent. */
   fetch?: typeof fetch;
-  /** For tests, which cannot sign with the release key. */
+  /** For tests, which cannot sign with the release key or wait a minute. */
   key?: string;
+  stallMs?: number;
   /** The version the last run was installing, kept across the restart. */
   pending: { read(): string | null; write(version: string | null): Promise<unknown> };
   onChange(state: UpdateState): void;
@@ -176,9 +179,15 @@ export class Updater {
   private async download(r: Release & { sum: string }): Promise<string> {
     await rm(this.o.dir, { recursive: true, force: true });
     await mkdir(this.o.dir, { recursive: true });
-    const file = join(this.o.dir, basename(r.asset.name)), signal = AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS);
+    const file = join(this.o.dir, basename(r.asset.name)), stalled = new AbortController(), { signal } = stalled;
     const size = () => { try { return statSync(file).size; } catch { return 0; } };
-    const timer = setInterval(() => { const percent = Math.min(99, Math.floor((size() / r.asset.size) * 100)); if (percent !== this.state.percent) this.set({ percent }); }, 500);
+    let got = 0, moved = performance.now();
+    const timer = setInterval(() => {
+      const now = size(), percent = Math.min(99, Math.floor((now / r.asset.size) * 100));
+      if (now !== got) { got = now; moved = performance.now(); }
+      else if (performance.now() - moved > (this.o.stallMs ?? STALL_MS)) stalled.abort();
+      if (percent !== this.state.percent) this.set({ percent });
+    }, 500);
     try {
       const res = await this.web(r.asset.url, { signal });
       if (!res.ok || !res.body) throw new UpdateProblem("The download failed. Nothing was changed.");
