@@ -12,7 +12,8 @@ const minsLabel = (m: number | null) =>
 export function normalizeCodexLimits(r: unknown): LimitState {
   if (!r || typeof r !== "object") return { kind: "unrecognised", detail: "Codex answered with an unexpected shape." };
   const res = r as any;
-  const snaps: [string, any][] = res.rateLimitsByLimitId && typeof res.rateLimitsByLimitId === "object" ? Object.entries(res.rateLimitsByLimitId) : res.rateLimits ? [["codex", res.rateLimits]] : [];
+  const snaps: [string, any][] = res.rateLimitsByLimitId && typeof res.rateLimitsByLimitId === "object" ? Object.entries(res.rateLimitsByLimitId) : [];
+  if (!snaps.length && res.rateLimits) snaps.push(["codex", res.rateLimits]);
   if (!snaps.length) return { kind: "no-limits", detail: "Codex reported no limit windows for this account." };
   const windows: LimitWindow[] = [];
   for (const [id, s] of snaps) {

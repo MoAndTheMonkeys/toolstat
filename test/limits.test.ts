@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { CLAUDE_ARGS, CLAUDE_FRESHNESS, readClaudeLimits } from "../src/main/limits/claude";
-import { readCodexLimits } from "../src/main/limits/codex";
+import { normalizeCodexLimits, readCodexLimits } from "../src/main/limits/codex";
 import { readMuseLimits } from "../src/main/limits/muse";
 import { Poller } from "../src/main/limits/poller";
 import { readAtText } from "../src/shared/limit-freshness";
@@ -149,6 +149,10 @@ describe("failed checks read as plain sentences", () => {
 });
 
 describe("Codex adapter (fake app-server)", () => {
+  it("keeps the main Codex window when the optional list of limits is empty", () => {
+    const rateLimits = { primary: { usedPercent: 37, windowDurationMins: 300 } };
+    expect(normalizeCodexLimits({ rateLimits, rateLimitsByLimitId: {} })).toEqual(normalizeCodexLimits({ rateLimits }));
+  });
   it("sends only read methods and keeps an absent window absent", async () => {
     const f = withFake("rows");
     const r = await readCodexLimits(fake("codex"), f.cwd, "0.1.0");
