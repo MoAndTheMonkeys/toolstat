@@ -11,7 +11,13 @@ Download the file for your computer from the [latest release](https://github.com
 | Debian or Ubuntu | `toolstat_<version>_amd64.deb` |
 | Other Linux | `Toolstat-<version>-x86_64.AppImage` |
 
-**Windows** may say "Windows protected your PC", because the installer has no paid certificate. Click **More info**, then **Run anyway**. A PC with Smart App Control on, as many new Windows 11 PCs have, blocks the installer with no such button. Toolstat installs for your user only and opens by itself.
+**Windows** warns you because the installer has no paid certificate.
+
+1. Edge may hold the download. Open its menu (**…**) and choose **Keep**, then **Keep anyway**.
+2. Open the file. If Windows says "Windows protected your PC", click **More info**, then **Run anyway**.
+3. Toolstat installs for your user only and opens by itself.
+
+If Windows blocks the file with no such button, Smart App Control is on, as on many new Windows 11 PCs. It lets no unsigned app through, so Toolstat can't be installed on that PC for now.
 
 **Mac** blocks the first open, because Apple has not checked the app. Drag Toolstat to Applications and open it once, then click **Done**. Open **System Settings, Privacy & Security**, scroll to Security and click **Open Anyway**. After that it opens normally. After an update, macOS may ask to allow "Toolstat Safe Storage": press **Always Allow**, because the window stays blank until you answer.
 
