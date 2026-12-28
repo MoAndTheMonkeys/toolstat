@@ -29,6 +29,7 @@ describe("recognising a history file", () => {
     expect(kindOf("wire.jsonl", kimi)).toBe("kimi");
     expect(kindOf("x.jsonl", pi)).toBe("pi");
     expect(kindOf("x.jsonl", other)).toBe("unknown");
+    for (const head of ["\uFEFF" + pi, pi.replace('"type":"session"', '"type" : "session"')]) expect(kindOf("x.jsonl", head)).toBe("pi");
     expect(kindOf("x.jsonl", JSON.stringify({ type: "session", id: "s", timestamp: "2025-11-01T10:00:00.000Z", cwd: "C:\\" }))).toBe("pi");
     const pasted = JSON.stringify({ type: "user", isSidechain: false, sessionId: "s", message: { content: "x".repeat(300_000) } });
     expect(kindOf("s.jsonl", pasted.slice(0, 256 * 1024))).toBe("claude");
