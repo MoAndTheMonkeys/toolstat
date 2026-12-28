@@ -114,6 +114,8 @@ it('shortens window names without changing other labels', () => {
   expect(shortLimitLabel('Session (5 hours)')).toBe('5 h');
   expect(shortLimitLabel('Weekly, all models')).toBe('Weekly');
   expect(shortLimitLabel('Weekly, Fable')).toBe('Fable');
+  expect(shortLimitLabel('Weekly, Gemini models', ['Weekly, Gemini models', 'Session (5 hours), Gemini models'])).toBe('Weekly, Gemini models');
+  expect(shortLimitLabel('Weekly, Fable', ['Session (5 hours)', 'Weekly, all models', 'Weekly, Fable'])).toBe('Fable');
   expect(shortLimitLabel('Spend limit')).toBe('Spend limit');
   expect(shortLimitLabel('Monthly, code')).toBe('Monthly, code');
 });

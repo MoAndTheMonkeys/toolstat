@@ -20,6 +20,13 @@ export function folderResult(f: DataFolder, counts: Record<string, number> | und
   return n == null ? null : n === 0 ? "no responses found" : `${n.toLocaleString()} response${n === 1 ? "" : "s"}`;
 }
 
+/** Unsaved changes to the folders, with the list `on` which they were made. */
+export interface FolderEdit { on: DataFolder[]; folders: DataFolder[] }
+
+/** The folders to show and save: a folder Toolstat added since the change was made joins it, so saving can't drop it. */
+export const editedFolders = (edit: FolderEdit | null, now: DataFolder[]): DataFolder[] =>
+  edit ? [...edit.folders, ...now.filter((f) => ![...edit.on, ...edit.folders].some((x) => folderKey(x) === folderKey(f)))] : now;
+
 /** Search a folder or drive for history, and add what is found to the folders. */
 function FolderSearch({ folders, setFolders, label }: { folders: DataFolder[]; setFolders: (f: DataFolder[]) => void; label: string }) {
   const [msg, setMsg] = useState<string | null>(null);
@@ -128,6 +135,7 @@ export function Onboarding({ snap, done }: { snap: AppSnapshot; done: (patch: Pa
   const [icons, setIcons] = useState(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [looked, setLooked] = useState<"looking" | "nothing" | null>(null);
   const folders = [...offered.folders, ...added].map((f) => ({ ...f, enabled: !off.has(f.kind) }));
   const found = TOOL_IDS.filter((t) => snap.tools[t]?.found || folders.some((f) => f.kind === t));
   const on = found.filter((t) => !off.has(t));
@@ -137,6 +145,7 @@ export function Onboarding({ snap, done }: { snap: AppSnapshot; done: (patch: Pa
     try { await done({ ...firstChoice(folders, offered.seen, off), projectIcons: icons, lastPage: "limits" }); }
     catch { setErr("Couldn't save your choice on this computer. Try again."); setBusy(false); }
   };
+  const lookAgain = () => { setLooked("looking"); void api.rescan().then(() => setLooked("nothing"), () => { setLooked(null); setErr("Couldn't look for tools. Try again."); }); };
   const add = (f: DataFolder[]) => {
     setAdded(f.filter((x) => !offered.folders.some((o) => folderKey(o) === folderKey(x))));
     setOff(new Set([...off].filter((t) => !f.some((x) => x.kind === t && x.enabled))));
@@ -168,7 +177,8 @@ export function Onboarding({ snap, done }: { snap: AppSnapshot; done: (patch: Pa
       </details> : <div className="folders">{search}</div>}
       <div className="obact">
         {err && <span className="bad" role="alert">{err}</span>}
-        {!found.length && <button className="btn" onClick={() => void api.rescan()}>Check again</button>}
+        {!found.length && looked === "nothing" && <span className="faint" role="status">Still none found on this computer.</span>}
+        {!found.length && <button className="btn" disabled={looked === "looking"} onClick={lookAgain}>{looked === "looking" ? "Checking…" : "Check again"}</button>}
         <button className={`btn big ${found.length ? "primary" : "ghost"}`} disabled={busy} onClick={() => void start()}>{found.length ? "Start" : "Open Toolstat anyway"}</button>
       </div>
     </main>

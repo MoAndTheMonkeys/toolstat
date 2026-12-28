@@ -14,3 +14,11 @@ it('draws each tool as its own logo, named in the hover', () => {
   }
   expect(new Set(marks).size).toBe(tools.length);
 });
+
+it('gives each copy of a logo its own gradient names, so a copy on a hidden page cannot blank the others', () => {
+  const html = renderToStaticMarkup(createElement('div', null, TOOL_IDS.flatMap((tool) => [createElement(Glyph, { tool, key: `${tool}1` }), createElement(Glyph, { tool, key: `${tool}2` })])));
+  const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]), used = [...html.matchAll(/url\(#([^)]+)\)/g)].map((m) => m[1]);
+  expect(ids.length).toBeGreaterThan(0);
+  expect(new Set(ids).size).toBe(ids.length);
+  expect(used.filter((u) => !ids.includes(u))).toEqual([]);
+});

@@ -439,7 +439,8 @@ describe("the hub block in Settings", () => {
     const t = text({ hub: { url: null, keyLast4: null, accounts: [], checkedAt: null, error: null }, limits: {} as AppSnapshot["limits"] });
     expect(t).toContain("CLIProxyAPI hub Not connected");
     expect(t).toContain("Check and connect");
-    expect(t).toContain("Meta accounts are read from Muse itself.");
+    expect(t).toContain("CLIProxyAPI is a program some people run");
+    expect(t).not.toContain("Cancel");
     expect(t).not.toContain("Remove");
   });
 
@@ -451,7 +452,7 @@ describe("the hub block in Settings", () => {
     });
     expect(t).toContain(`Connected to ${HUB.url} · key …abcd · 2 accounts.`);
     expect(t).toContain("Claude Code · Work: Read");
-    expect(t).toContain("Codex · Home: Signed out on the hub");
+    expect(t).toContain("Codex · Home: Signed out");
     expect(t).toContain("The hub refused the management key.");
     expect(t).toContain("Replace…");
     expect(t).not.toContain("Check and connect");

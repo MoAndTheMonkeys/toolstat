@@ -334,7 +334,7 @@
   .page > h1 { margin: 0 0 20px; font-size: clamp(26px, 2.8vw, 42px); font-weight: 400; letter-spacing: -.04em; line-height: 1.05; }
 
   /* Limits: one bar style, one width, everywhere. */
-  .limits { display: grid; gap: var(--gap); }
+  .limits { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
   .ltool { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 16px 18px 10px; min-width: 0; }
   :root[data-background="aurora"] .ltool, :root[data-background="gradient"] .ltool { background: color-mix(in srgb, var(--panel) 88%, transparent); }
   .lhead { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; min-width: 0; }
@@ -375,6 +375,18 @@
   .addtool.more summary { margin-top: 0; }
   .addtool .chips { margin: 8px 0; }
   .lspin { flex: none; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line-2); border-top-color: var(--text); animation: spin 1s linear infinite; }
+  /* A narrow window: each row's name on its own line, its bar and figures under it. */
+  @media (max-width: 620px) {
+    .lgrid { grid-template-columns: minmax(40px, 1fr) 48px 84px 28px; column-gap: 10px; padding: 4px 14px; }
+    .lgrid .lrow { padding: 8px 0; row-gap: 2px; }
+    .lgrid .lwho { grid-column: 1 / -1; width: auto; min-width: 0; }
+    .lgrid .lstep { grid-column: 1 / -1; padding: 0; }
+    .lgrid .ltag.amount { grid-column: 1 / 2; }
+    .lgrid .ltag.amount.wide { grid-column: 1 / 3; }
+    .dtitle { flex: 1 0 100%; }
+    .srow:not(:has(> .switch, > .faint)) { grid-template-columns: minmax(0, 1fr); }
+    .srow > .seg { justify-self: start; }
+  }
   .lcheckcell { display: grid; justify-items: end; }
   .lcheck { width: 26px; height: 26px; padding: 0; display: inline-grid; place-items: center; font-size: 14px; }
   .lcheck.spin { animation: spin 1s linear infinite; }
@@ -419,6 +431,7 @@
   .swatch input::-webkit-color-swatch-wrapper { padding: 0; }
   .swatch input::-webkit-color-swatch { border: 0; border-radius: 50%; }
   details.more summary { cursor: pointer; color: var(--muted); font-size: 13px; margin: 8px 0 4px; }
+  details.more ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
   .keys { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; margin: 4px 0 0; font-size: 13px; }
   .keys dt { white-space: nowrap; }
   .keys dd { margin: 0; color: var(--muted); }
@@ -492,7 +505,7 @@
   .toastbtn { color: var(--bg); font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
 
   /* Portrait screens and small windows: the selection panel stacks above the grid. */
-  @media (max-width: 820px) { .obact { flex-wrap: wrap; } .lrow { grid-template-columns: 110px 1fr 40px; } }
+  @media (max-width: 820px) { .obact { flex-wrap: wrap; } }
   :root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before, :root[data-motion="reduced"] *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   /* Short widgets: one line of numbers and one line of notes, so nothing is cut. */
   .el.h1 .kval { font-size: clamp(22px, 2.3vw, 36px); margin: 2px 0; }

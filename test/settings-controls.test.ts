@@ -2,12 +2,13 @@ import { second, signIns } from "./sign-ins";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { NO_UPDATE, DEFAULT_SETTINGS, TOOL_IDS, type AppSnapshot, type LimitSourceId, type LimitWindow, type ToolLimitStatus } from "@shared/types";
+import { NO_UPDATE, DEFAULT_SETTINGS, TOOL_IDS, type AppSnapshot, type LimitSourceId, type LimitState, type LimitWindow, type ToolLimitStatus } from "@shared/types";
 
-import { hideWindows } from "@shared/limit-rows";
+import { hideWindows, limitLines, limitSwitches } from "@shared/limit-rows";
 
 (globalThis as any).window = { toolstat: {}, matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }) };
 const { SettingsView } = await import("../src/renderer/src/views/Settings");
+const { editedFolders } = await import("../src/renderer/src/Folders");
 const { ToolLimits } = await import("../src/renderer/src/views/Limits");
 
 const win = (id: string, label: string): LimitWindow => ({ id, label, usedPercent: 10, resetsAt: null, windowMins: null });
@@ -152,4 +153,45 @@ it("an account's switch turns all its windows off or on, and keeps other rows as
   const weeklyBack = view(hideWindows(off, "kimi", ids, ["kimi:limit7d"], false));
   expect(input(weeklyBack, "Show Kimi Code Weekly")).toContain('checked=""');
   expect(input(weeklyBack, "Show Kimi Code Session \\(5 hours\\)")).not.toContain("checked");
+});
+
+const answered = (source: LimitSourceId, state: LimitState): ToolLimitStatus => ({ tool: source, source, lastGood: null, lastAttempt: { tool: source, state, observedAt: 1, toolVersion: null }, checking: false, nextCheckAt: null, consecutiveFailures: 0 }) as ToolLimitStatus;
+const bare = { ...snap, hub: { ...snap.hub, accounts: [] }, settings: { ...snap.settings, hiddenLimits: [] }, limits: {
+  claude: answered("claude", { kind: "no-limits", detail: "x" }),
+  "claude@/h/.claude-second": answered("claude@/h/.claude-second" as LimitSourceId, { kind: "signed-out", detail: "x" }),
+  codex: snap.limits.codex,
+  muse: answered("muse", { kind: "no-limits", detail: "x", transient: true }),
+  grok: answered("grok", { kind: "error", detail: "x" }),
+  kimi: { ...answered("kimi", { kind: "not-found" }), lastAttempt: null },
+} } as unknown as AppSnapshot;
+
+it("gives every line of the Limits page a switch in Settings, also one with no reading", () => {
+  expect(limitSwitches(bare).flatMap((g) => g.lines.map((l) => l.source))).toEqual(limitLines(bare).map((l) => l.source));
+  const markup = html(bare), section = text(/<section id="set-limits".*?<\/section>/s.exec(markup)![0]);
+  for (const label of ["Claude Code Main", "Claude Code Second", "Codex Weekly", "Muse Code", "Grok", "Kimi Code"]) expect(input(markup, `Show ${label}`)).toContain('checked=""');
+  for (const said of ["Main No plan limits reported", "Second Signed out", "Muse Code No plan limits reported", "Grok Couldn't read", "Kimi Code Not checked yet"]) expect(section).toContain(said);
+  expect(section).not.toContain("Provisional");
+});
+
+it("keeps an account in its place with its name after it is turned off", () => {
+  const { claude: _claude, muse: _muse, ...limits } = bare.limits;
+  const off = { ...bare, limits, settings: { ...bare.settings, hiddenLimits: ["claude/*", "muse/*"] } } as AppSnapshot;
+  const names = (s: AppSnapshot) => limitSwitches(s).map((g) => [g.tool, ...g.lines.map((l) => l.name)]);
+  expect(names(off)).toEqual(names(bare));
+  expect(input(html(off), "Show Claude Code Main")).not.toContain("checked");
+  expect(input(html(off), "Show Muse Code")).not.toContain("checked");
+  expect(input(html(off), "Show Claude Code Second")).toContain('checked=""');
+});
+
+it("lists each tool's sign-in under Accounts, not only the tools with two", () => {
+  const section = text(/<section id="set-accounts".*?<\/section>/s.exec(html(bare))![0]);
+  for (const said of ["Claude Code · Main", "Claude Code · Second", "Codex", "Kimi Code"]) expect(section).toContain(said);
+  expect(section).not.toContain("Codex · Main");
+});
+
+it("keeps a folder Toolstat adds while the person is changing the list", () => {
+  const f = (path: string, enabled = true) => ({ path, kind: "claude" as const, enabled }), on = [f("/h/a"), f("/h/b")];
+  const arrived = [...on, f("/h/new")];
+  expect(editedFolders(null, arrived)).toEqual(arrived);
+  expect(editedFolders({ on, folders: [f("/h/a", false)] }, arrived)).toEqual([f("/h/a", false), f("/h/new")]);
 });

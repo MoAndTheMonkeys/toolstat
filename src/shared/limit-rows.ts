@@ -67,10 +67,48 @@ export function limitLines(snap: Pick<AppSnapshot, "limits" | "toolAccounts"> & 
     const own = here.filter((a) => a.tool === tool);
     return [
       ...own.map((a) => ({ source: a.source, tool, ...(own.length > 1 ? { account: a.name } : {}) })),
-      ...hub.filter((a) => a.tool === tool && !off(a.source)).map((a) => ({ source: a.source, tool, account: a.name ? `Hub · ${a.name}` : "Hub" })),
+      ...hub.filter((a) => a.tool === tool && !off(a.source)).map((a) => ({ source: a.source, tool, account: hubName(a.name) })),
     ];
   });
 }
+
+export interface LimitSwitch { source: LimitSourceId; name: string | null; windows: { id: string; label: string }[]; status: string | null }
+
+/**
+ * Settings' switches: every source the Limits page draws, with or without a reading, and every account turned off as a
+ * whole, which nothing else can bring back. Accounts keep their place and name when one is turned off or on.
+ */
+export function limitSwitches(snap: AppSnapshot): { tool: LimitToolId; lines: LimitSwitch[] }[] {
+  const drawn = new Set(limitLines(snap, undefined, []).map((l) => l.source));
+  const listed = (a: { source: LimitSourceId }) => drawn.has(a.source) || (snap.settings.hiddenLimits ?? []).includes(`${a.source}/*`);
+  const line = (source: LimitSourceId, name: string | null): LimitSwitch => {
+    const st = snap.limits[source], good = st?.lastGood?.state;
+    const windows = good?.kind === "rows" ? good.windows.map((w) => ({ id: w.id, label: w.label })) : [];
+    return { source, name, windows, status: windows.length ? null : readState(st) };
+  };
+  return LIMIT_TOOLS.flatMap((tool) => {
+    const own = snap.toolAccounts.filter((a) => a.tool === tool && listed(a)), hub = snap.hub.accounts.filter((a) => a.tool === tool && listed(a));
+    const lines = [...own.map((a) => line(a.source, own.length > 1 ? a.name : null)), ...hub.map((a) => line(a.source, hubName(a.name)))];
+    return lines.length ? [{ tool, lines }] : [];
+  });
+}
+
+/** The last answer of a source in two or three words, as Settings lists it. A source turned off has no status at all. */
+export function readState(st: ToolLimitStatus | undefined): string {
+  if (!st) return "Turned off";
+  if (st.checking) return "Checking…";
+  switch (st.lastAttempt?.state.kind) {
+    case undefined: return "Not checked yet";
+    case "rows": return "Read";
+    case "signed-out": return "Signed out";
+    case "no-limits": return "No plan limits reported";
+    case "not-found": return "Not on this computer";
+    case "old-version": return "Needs a newer version";
+    case "unrecognised": case "error": return "Couldn't read";
+  }
+}
+
+const hubName = (name: string): string => (name ? `Hub · ${name}` : "Hub");
 
 /** What a person can do about a source with no reading. `copy` is a command for their own terminal. */
 export type Action = { do: "sign-in" | "retry" | "hide"; label: string } | { do: "copy"; label: string; text: string } | { do: "open"; label: string; url: string };
@@ -92,11 +130,11 @@ export function nextStep(source: LimitSourceId, state: Exclude<LimitState, { kin
 /** An account's name in its small chip: an email without its domain ("Hub · me@example.com" -> "Hub · me"). */
 export const chipName = (account: string): string => account.replace(/(\S)@\S+$/, "$1");
 
-/** "Session (5 hours)" -> "5 h", "Weekly, all models" -> "Weekly", "Weekly, Fable" -> "Fable". Ids are untouched. */
-export function shortLimitLabel(label: string): string {
+/** "Session (5 hours)" -> "5 h", "Weekly, all models" -> "Weekly", "Weekly, Fable" -> "Fable". A scope that has another window in `labels` keeps its "Weekly". */
+export function shortLimitLabel(label: string, labels: readonly string[] = []): string {
   if (label === "Weekly, all models") return "Weekly";
-  const scoped = /^Weekly, (.+)$/.exec(label);
-  if (scoped) return scoped[1];
+  const scope = /^Weekly(, .+)$/.exec(label)?.[1];
+  if (scope && !labels.some((l) => l !== label && l.endsWith(scope))) return scope.slice(2);
   if (label === "Usage credits") return "Credits";
   return label.replace("Session (5 hours)", "5 h");
 }
