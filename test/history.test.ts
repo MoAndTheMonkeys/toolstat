@@ -1,5 +1,5 @@
 import { execSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync, realpathSync, rmSync, symlinkSync, utimesSync, type BigIntStats } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, type BigIntStats } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -293,6 +293,27 @@ describe("Incremental reads", () => {
 });
 
 describe("Rewritten files", () => {
+  it("rereads a same-size replacement when only the file's change time moved", async ({ skip }) => {
+    const root = tmp(), dir = join(root, "claude"), file = join(dir, "s.jsonl"), db = new HistoryDb();
+    mkdirSync(dir);
+    const write = (input: number) => {
+      writeFileSync(file, claudeAssistant({ id: "r", req: "a", ts: "2026-10-18T09:00:00Z", input, out: 2, cr: 0, cw: 0 }) + "\n");
+      utimesSync(file, 1792000000, 1792000000);
+      return statSync(file);
+    };
+    try {
+      const before = write(1);
+      await scan(sourcesFor(root), db);
+      db.change();
+      await new Promise((done) => setTimeout(done, 20));
+      const after = write(4);
+      if (before.ctimeMs === after.ctimeMs) skip("this filesystem reported no metadata change");
+      expect([after.ino, after.mtimeMs, after.size]).toEqual([before.ino, before.mtimeMs, before.size]);
+      await scan(sourcesFor(root), db);
+      expect(db.change().changed.map(([, r]) => r.input)).toEqual([4]);
+    } finally { db.close(); }
+  });
+
   it("re-reads a file rewritten in place with the same length", async () => {
     const root = tmp();
     mkdirSync(join(root, "claude/p"), { recursive: true });

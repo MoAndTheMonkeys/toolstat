@@ -34,6 +34,8 @@ export interface FileEntry {
   tool: ToolId;
   size: number;
   mtimeMs: number;
+  /** A restored file can keep its modified time but still have a new change time. */
+  ctimeMs?: number;
   ino: number;
   /** Bytes consumed, always at a line boundary. */
   offset: number;
@@ -75,9 +77,9 @@ export interface Source {
 }
 
 /** A file's stat; a database counts its write-ahead log too, where new rows land first. */
-export async function statPath(path: string, tool: ToolId): Promise<{ size: number; mtimeMs: number; ino: number }> {
+export async function statPath(path: string, tool: ToolId): Promise<Pick<FileEntry, "size" | "mtimeMs" | "ctimeMs" | "ino">> {
   const st = await fsp.stat(path);
-  if (!DB_TOOLS.has(tool)) return { size: st.size, mtimeMs: st.mtimeMs, ino: st.ino };
+  if (!DB_TOOLS.has(tool)) return { size: st.size, mtimeMs: st.mtimeMs, ctimeMs: st.ctimeMs, ino: st.ino };
   const wal = await fsp.stat(`${path}-wal`).catch(() => null);
   return { size: st.size + (wal?.size ?? 0), mtimeMs: Math.max(st.mtimeMs, wal?.mtimeMs ?? 0), ino: st.ino };
 }
@@ -96,7 +98,7 @@ async function hashPrefix(path: string, end: number, h: Hash): Promise<void> {
 /** Folder reads and stats one listing keeps in flight: enough to keep libuv's threads busy, far below an open-file limit. */
 const LIST_AT_ONCE = 16;
 
-type Listed = { path: string; size: number; mtimeMs: number; ino: number };
+type Listed = { path: string } & Awaited<ReturnType<typeof statPath>>;
 
 /** Recursively list matching files with their stat, in depth-first directory order. Missing folders are an empty list. */
 export async function listFiles(src: Source, onFailure?: (path: string, e: unknown) => void): Promise<Listed[]> {
@@ -204,7 +206,7 @@ export async function scan(
 ): Promise<ScanResult> {
   const now = opts.now ?? Date.now();
   const errors: string[] = [];
-  const listed: { path: string; size: number; mtimeMs: number; ino: number; tool: ToolId }[] = [];
+  const listed: (Listed & { tool: ToolId })[] = [];
   const allowed = (path: string, tool: ToolId) => sources.some((s) => s.tool === tool && inside(path, s.dir));
   const unread = new Set<string>();
   const failed = (path: string, tool: ToolId, e: unknown) => {
@@ -236,7 +238,7 @@ export async function scan(
     // A database that failed to read is tried again when it changes, and otherwise at most every RETRY_FAILED_MS.
     const due = old?.dbError ? Math.abs(now - (old.failedAt ?? 0)) >= RETRY_FAILED_MS : !!DB_FILE[f.tool];
     const recheck = !opts.quick && (old?.unchecked || due);
-    if (old && (old.tool === f.tool || allowed(f.path, old.tool)) && old.ino === f.ino && old.size === f.size && old.mtimeMs === f.mtimeMs && !recheck) {
+    if (old && (old.tool === f.tool || allowed(f.path, old.tool)) && old.ino === f.ino && old.size === f.size && old.mtimeMs === f.mtimeMs && old.ctimeMs === f.ctimeMs && !recheck) {
       done++;
       continue;
     }
@@ -305,6 +307,7 @@ export async function scan(
       entry.prefixHash = h.digest("hex");
       entry.size = f.size;
       entry.mtimeMs = f.mtimeMs;
+      entry.ctimeMs = f.ctimeMs;
       read = true;
     } catch (e) {
       const dir = sources.find((s) => s.tool === f.tool && inside(f.path, s.dir))?.dir;

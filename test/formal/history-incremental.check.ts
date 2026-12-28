@@ -9,8 +9,8 @@
 // in a temp folder, through the real scan(), readLines(), parsers and HistoryDb. Then SAMPLES longer seeded
 // random sequences. "Fresh" is checked twice: against a new store that reads the files once, and against
 // reference.ts, which merges every copy in one pass without the store.
-// Assumption: a write changes the file's size or its modified time (the reader skips files where neither
-// changed). Each write here moves a fake clock forward with utimes, so that assumption always holds.
+// Assumption: a write changes the file's size, modified time or change time. Each write advances the modified
+// time with utimes, except a rewrite that preserves it on a filesystem that reports a new change time.
 // After every live and full read it also checks what the page keeps from the changes the store reports, sent through
 // toWire() and fromWire(): it must equal the store's whole merged history. Each change must hold exactly the added,
 // changed and removed responses between the two histories, and the count and each tool's earliest response must match it.
@@ -18,7 +18,7 @@
 // must leave the same files and history.
 //
 // Run: pnpm verify:history   (TS_FV_DEPTH, TS_FV_SAMPLES, TS_FV_LEN and TS_FV_SEED change the bound)
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -92,6 +92,9 @@ const GROUPS: Record<string, Record<string, Script>> = {
       codex("token_usage_record", { turn_id: "t2", response_id: "r2", usage: cu(6000, 5000, 1600) }),
       codex("turn_context", { turn_id: "t2", model: "gpt-6-luna", cwd: "F:\\Code\\proj-d" }),
     ] },
+  },
+  "Preserved modified time": {
+    restored: { tool: "claude", rel: "claude/p/restored.jsonl", lines: [claude("m1", "r1", 1001), claude("m2", "r2", 1002)] },
   },
   "Codex forks": {
     original: { tool: "codex", rel: "codex/rollout-original.jsonl", lines: [
@@ -236,7 +239,12 @@ class World {
       const [key, found] = ['"output_tokens":', '"outputTokens":', '"output":'].map((k) => [k, done.lastIndexOf(k)] as const).reduce((a, b) => (b[1] > a[1] ? b : a));
       if (found < 0) return;
       const at = found + key.length + 3;
+      const before = o.file === "restored" ? statSync(p) : null;
       writeFileSync(p, text.slice(0, at) + String((Number(text[at]) + 1) % 10) + text.slice(at + 1));
+      if (before) {
+        utimesSync(p, before.mtimeMs / 1000, before.mtimeMs / 1000);
+        if (statSync(p).ctimeMs !== before.ctimeMs) return;
+      }
       this.touch(o.file);
       return;
     }

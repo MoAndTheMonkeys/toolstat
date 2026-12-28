@@ -133,8 +133,8 @@ export class HistoryService {
   }
 
   /** Note a file for the next live read when its size or time moved. */
-  private seen(path: string, tool: ToolId, st: { size: number; mtimeMs: number }): boolean {
-    const old = this.db.files[path], moved = !old || old.size !== st.size || old.mtimeMs !== st.mtimeMs;
+  private seen(path: string, tool: ToolId, st: Awaited<ReturnType<typeof statPath>>): boolean {
+    const old = this.db.files[path], moved = !old || old.size !== st.size || old.mtimeMs !== st.mtimeMs || old.ctimeMs !== st.ctimeMs || old.ino !== st.ino;
     if (moved) this.pending.set(path, tool);
     return moved;
   }
