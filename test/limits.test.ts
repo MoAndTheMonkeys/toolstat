@@ -149,6 +149,12 @@ describe("failed checks read as plain sentences", () => {
 });
 
 describe("Codex adapter (fake app-server)", () => {
+  it("an unrecognised account reply never asks the person to sign in again", async () => {
+    const f = withFake("unknown-account");
+    const r = await readCodexLimits(fake("codex"), f.cwd, "0.1.0");
+    expect(r.state.kind).toBe("unrecognised");
+    expect(f.log()).not.toContain("rateLimits");
+  });
   it("keeps the main Codex window when the optional list of limits is empty", () => {
     const rateLimits = { primary: { usedPercent: 37, windowDurationMins: 300 } };
     expect(normalizeCodexLimits({ rateLimits, rateLimitsByLimitId: {} })).toEqual(normalizeCodexLimits({ rateLimits }));

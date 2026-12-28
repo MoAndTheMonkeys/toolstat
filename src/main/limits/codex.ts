@@ -55,7 +55,8 @@ export async function readCodexLimits(toolPath: string, cwd: string, appVersion:
     p.send({ method: "initialized" });
     const acct = await call("account/read", { refreshToken: false });
     if (acct.error) return { state: { kind: "error", detail: `Codex account check failed: ${acct.error.message ?? "error"}` }, version };
-    if (acct.result && !acct.result.account) return { state: { kind: "signed-out", detail: "Codex has no sign-in on this computer." }, version };
+    if (acct.result?.account === null) return { state: { kind: "signed-out", detail: "Codex has no sign-in on this computer." }, version };
+    if (typeof acct.result?.account !== "object" || Array.isArray(acct.result.account)) return { state: { kind: "unrecognised", detail: "Codex answered the account check in an unexpected format." }, version };
     if (acct.result?.account?.type === "apiKey") return { state: { kind: "no-limits", detail: "Codex is using an API key, which has no plan limits." }, version };
     account = hashKey && accountHash(acct.result?.account, hashKey);
     const rl = await call("account/rateLimits/read");
