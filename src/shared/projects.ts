@@ -58,6 +58,6 @@ export function projectNamer(paths: Iterable<string | null>, repoOf: RepoOf = {}
 
 /** "toolstat" gives "To"; "paper-boat" gives "PB": two words give their initials. */
 export const initials = (name: string) => {
-  const words = name.replace(/^.*[›/\\]\s*/, "").split(/[\s\-_.]+/).filter(Boolean);
-  return words.length > 1 ? (words[0][0] + words[1][0]).toUpperCase() : (name[0] ?? "?").toUpperCase() + (name[1] ?? "").toLowerCase();
+  const words = name.replace(/^.*[›/\\]\s*/, "").split(/[\s\-_.]+/).filter(Boolean), [first = "?", second = ""] = name;
+  return words.length > 1 ? words.slice(0, 2).map(([c]) => c).join("").toUpperCase() : first.toUpperCase() + second.toLowerCase();
 };

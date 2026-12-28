@@ -100,6 +100,10 @@ describe("project icon tiles", () => {
     expect(initials("paper-boat")).toBe("PB");
     expect(initials("repo › feature-x")).toBe("FX");
   });
+  it("keeps an emoji whole, where half of one shows as a broken character", () => {
+    expect(initials("🚀 launch")).toBe("🚀L");
+    expect(initials("🎬reel")).toBe("🎬r");
+  });
 });
 
 describe("a month in which the clock skips midnight", () => {
