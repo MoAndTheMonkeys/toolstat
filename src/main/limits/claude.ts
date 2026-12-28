@@ -153,6 +153,7 @@ async function askClaude(toolPath: string, cwd: string, env: NodeJS.ProcessEnv, 
   const deadline = Date.now() + timeoutMs;
   const left = () => Math.max(1000, deadline - Date.now());
   let version: string | null = null;
+  let account: string | undefined;
   const control = async (id: string, request: object, what: string) => {
     const reply = p.next((m) => m?.type === "control_response" && m.response?.request_id === id, left(), what);
     p.send({ type: "control_request", request_id: id, request });
@@ -167,16 +168,16 @@ async function askClaude(toolPath: string, cwd: string, env: NodeJS.ProcessEnv, 
     // with apiKeySource "/login managed key" (seen on 2.1.303); that account is signed in.
     const keySource = info.account?.apiKeySource;
     if (info.account?.tokenSource === "none" && (keySource == null || keySource === "none")) return { state: { kind: "signed-out", detail: "Claude Code has no sign-in on this computer." }, version };
+    account = hashKey && accountHash(info.account, hashKey);
     const usage = await control("toolstat-usage", { subtype: "get_usage", skipBehaviors: true }, "its usage reply");
-    if (usage?.subtype !== "success") return { state: /unsupported/i.test(String(usage?.error)) ? { kind: "old-version", detail: "This Claude Code version can't report its limits." } : { kind: "error", detail: `Claude Code couldn't read its usage: ${usage?.error ?? "no reason given"}` }, version };
+    if (usage?.subtype !== "success") return { state: /unsupported/i.test(String(usage?.error)) ? { kind: "old-version", detail: "This Claude Code version can't report its limits." } : { kind: "error", detail: `Claude Code couldn't read its usage: ${usage?.error ?? "no reason given"}` }, version, account };
     const state = normalizeClaudeUsage(usage.response, typeof info.account?.subscriptionType === "string");
-    const account = hashKey && accountHash(info.account, hashKey);
     const limits = usage.response?.rate_limits;
     const fields = state.kind === "unrecognised" && limits && typeof limits === "object" && !Array.isArray(limits)
       ? Object.keys(limits).filter((k) => /^[a-z][a-z0-9_]{0,63}$/.test(k)).slice(0, 50) : undefined;
     return { state, version, ...(account ? { account } : {}), ...(fields ? { fields } : {}) };
   } catch (e) {
-    return { state: failedState(p, e), version };
+    return { state: failedState(p, e), version, account };
   } finally {
     await p.stop();
   }

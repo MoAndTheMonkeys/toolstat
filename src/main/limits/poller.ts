@@ -20,6 +20,7 @@ export interface PollerOptions {
   hardTimeoutMs?: number;
   /** `save` is false when only "checking" or the next check's time moved: no reading changed. */
   onChange: (status: Record<LimitSourceId, ToolLimitStatus>, save: boolean) => void;
+  /** The saved readings shared with the app. A confirmed sign-out or account change invalidates the saved copy too. */
   initial?: Partial<Record<LimitSourceId, LimitReading | null>>;
 }
 
@@ -146,6 +147,10 @@ export class Poller {
     const reading: LimitReading = { tool: st.tool, state: res.state, observedAt: this.now(), freshness: res.freshness ?? { kind: "unknown" }, toolVersion: res.version, ...(res.account ? { account: res.account } : {}), ...(res.defaultSignIn ? { defaultSignIn: true as const } : {}), ...(res.state.kind === "unrecognised" ? { fields: res.fields ?? [] } : {}) };
     st.lastAttempt = reading;
     if (res.state.kind === "rows") st.lastGood = reading;
+    else if (res.state.kind === "signed-out" || (res.state.kind === "no-limits" && !res.state.transient) || (res.account && res.account !== st.lastGood?.account)) {
+      st.lastGood = null;
+      if (this.o.initial) delete this.o.initial[source];
+    }
     st.consecutiveFailures = isFailure(res.state) ? st.consecutiveFailures + 1 : 0;
     st.checking = false;
     st.nextCheckAt = this.due(source);

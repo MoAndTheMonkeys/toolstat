@@ -46,6 +46,7 @@ export async function readCodexLimits(toolPath: string, cwd: string, appVersion:
     return reply;
   };
   let version: string | null = null;
+  let account: string | undefined;
   try {
     const init = await call("initialize", { clientInfo: { name: "toolstat", title: "Toolstat", version: appVersion }, capabilities: null });
     if (init.error) return { state: { kind: "error", detail: `Codex would not start: ${init.error.message ?? "error"}` }, version };
@@ -55,12 +56,12 @@ export async function readCodexLimits(toolPath: string, cwd: string, appVersion:
     if (acct.error) return { state: { kind: "error", detail: `Codex account check failed: ${acct.error.message ?? "error"}` }, version };
     if (acct.result && !acct.result.account) return { state: { kind: "signed-out", detail: "Codex has no sign-in on this computer." }, version };
     if (acct.result?.account?.type === "apiKey") return { state: { kind: "no-limits", detail: "Codex is using an API key, which has no plan limits." }, version };
+    account = hashKey && accountHash(acct.result?.account, hashKey);
     const rl = await call("account/rateLimits/read");
-    if (rl.error) return { state: { kind: "error", detail: `Codex limits unavailable: ${rl.error.message ?? "error"}` }, version };
-    const account = hashKey && accountHash(acct.result?.account, hashKey);
+    if (rl.error) return { state: { kind: "error", detail: `Codex limits unavailable: ${rl.error.message ?? "error"}` }, version, account };
     return { state: normalizeCodexLimits(rl.result), version, ...(account ? { account } : {}) };
   } catch (e) {
-    return { state: failedState(p, e), version };
+    return { state: failedState(p, e), version, account };
   } finally {
     await p.stop();
   }

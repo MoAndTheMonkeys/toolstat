@@ -197,7 +197,7 @@ export const hubRetryMs = (failures: number, intervalMin: number): number => (fa
 /** limits.json: each source's last good reading, and the readings of `saved` that `keep` names, such as a hidden account's. */
 export function limitsToSave(limits: Record<LimitSourceId, ToolLimitStatus>, saved: Partial<Record<LimitSourceId, LimitReading | null>>, keep: (source: LimitSourceId) => boolean): Partial<Record<LimitSourceId, LimitReading | null>> {
   const out: Partial<Record<LimitSourceId, LimitReading | null>> = Object.fromEntries(Object.values(limits).map((s) => [s.source, s.lastGood]));
-  for (const s of Object.keys(saved) as LimitSourceId[]) if (keep(s)) out[s] ??= saved[s];
+  for (const s of Object.keys(saved) as LimitSourceId[]) if (!(s in out) && keep(s)) out[s] = saved[s];
   return out;
 }
 

@@ -175,7 +175,9 @@ describe("Codex adapter (fake app-server)", () => {
   });
   it("reports a server error as an error state", async () => {
     const f = withFake("error");
-    expect((await readCodexLimits(fake("codex"), f.cwd, "0.1.0")).state.kind).toBe("error");
+    const r = await readCodexLimits(fake("codex"), f.cwd, "0.1.0", 30_000, undefined, Buffer.alloc(32, 7));
+    expect(r.state.kind).toBe("error");
+    expect(r.account).toMatch(/^[0-9a-f]{16}$/);
   });
 });
 
