@@ -238,7 +238,7 @@ export function normalizeHubAntigravity(body: unknown): LimitState {
     if (!isObj(b) || b.disabled === true || !text(b.bucketId) || !fin(b.remainingFraction)) return [];
     const [label, mins] = AG_WINDOW.get(b.window) ?? [text(b.displayName) ?? "Quota", null];
     const reset = Date.parse(b.resetTime);
-    return [{ id: `ag:${b.bucketId}`, label: [label, text(g.displayName)].filter(Boolean).join(", "), usedPercent: Math.max(0, Math.min(100, (1 - b.remainingFraction) * 100)), resetsAt: Number.isFinite(reset) ? reset : null, windowMins: mins }];
+    return [{ id: `ag:${b.bucketId}`, label: [label, text(g.displayName)].filter(Boolean).join(", "), usedPercent: Math.max(0, Math.min(100, (1 - b.remainingFraction) * 100)), resetsAt: reset > 0 ? reset : null, windowMins: mins }];
   }));
   return windows.length ? { kind: "rows", windows } : { kind: "no-limits", detail: "Antigravity reported no quota for this account." };
 }
