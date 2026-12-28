@@ -157,12 +157,14 @@ const history = new HistoryService(openHistory(dataDir, log), () => settings.fol
   if (status.complete && (change || !firstReadDone)) { void projectRepos.update(firstReadDone ? change! : undefined); firstReadDone = true; }
 }, () => inUse());
 const installed = app.isPackaged ? installKind(process.platform, process.execPath, process.env) : null;
+/** Opens the app again once this run has ended. */
+const openAgain = () => app.relaunch(installed === "appimage" ? { execPath: process.env.APPIMAGE } : undefined);
 const updater = new Updater({
   current: app.getVersion(), kind: installed, exe: process.execPath, appImage: process.env.APPIMAGE,
   dir: join(dataDir, "update"), feed: process.env.TOOLSTAT_UPDATE_FEED,
   pending: { read: () => store.read<string | null>("update.json", null, (v): v is string | null => v === null || typeof v === "string"), write: (v) => store.write("update.json", v) },
   onChange: (update) => send({ update }),
-  quit: (relaunch) => { if (relaunch) app.relaunch(installed === "appimage" ? { execPath: process.env.APPIMAGE } : undefined); app.quit(); },
+  quit: (relaunch) => { if (relaunch) openAgain(); app.quit(); },
   log: (level, event, data) => log.write(level, event, data),
 });
 const projectRepos = new ProjectRepos(worktreeRepos, () => history.projects(), (repos) => send({ projectRepos: repos }));
@@ -480,7 +482,15 @@ ipcMain.handle("app:signIn", async (_e, source: LimitSourceId) => {
   return { ok };
 });
 
-app.on("second-instance", () => { if (!win) createWindow(); else { if (win.isMinimized()) win.restore(); if (!win.isVisible()) win.show(); win.focus(); } });
+let reopening = false;
+app.on("second-instance", () => {
+  // Closing can take seconds, and the start that ended here would leave nothing open. An update opens the app itself.
+  if (quitting) {
+    if (!reopening && updater.state.phase !== "installing") { reopening = true; openAgain(); }
+    return;
+  }
+  if (!win) createWindow(); else { if (win.isMinimized()) win.restore(); if (!win.isVisible()) win.show(); win.focus(); }
+});
 
 function applyLogin() {
   if (madeUpHome()) return; // a test never changes this computer's startup list
