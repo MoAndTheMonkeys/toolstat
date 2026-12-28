@@ -1,5 +1,6 @@
-// Small JSON files in the app's own data folder. Writes go through a temp file and rename so a crash
-// never leaves a half-written file; a damaged file falls back to defaults rather than blocking startup.
+// Small JSON files in the app's own data folder. Writes go through a temp file, flushed to the disk, and rename, so
+// neither a crash nor a power cut leaves a half-written file; a damaged file falls back to its second copy, else to
+// defaults, rather than blocking startup.
 import { promises as fsp, readFileSync, readdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -10,8 +11,17 @@ const RENAME_RETRIES = 5, RENAME_DELAY_MS = 100;
 const RETRY_FIRST_MS = 250, RETRY_MAX_MS = 4000, FLUSH_DELAY_MS = 100;
 // Failures of one file less than this far apart, with the same code, are one burst: one failure line and one recovery line.
 const BURST_MS = 60_000;
+/** What the person made and nothing else can bring back. Each is kept twice, one written after the other. */
+const TWICE: ReadonlySet<string> = new Set(["settings.json", "dashboards.json"]);
+const copyOf = (name: string) => `${name}.copy`;
 const blocked = (e: unknown) => ["EPERM", "EBUSY"].includes((e as NodeJS.ErrnoException).code ?? "");
 export const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === "EPERM"; } };
+
+async function put(p: string, text: string): Promise<void> {
+  const tmp = `${p}.${process.pid}.tmp`;
+  await fsp.writeFile(tmp, text, { flush: true });
+  await replace(tmp, p);
+}
 
 async function replace(tmp: string, p: string): Promise<void> {
   for (let attempt = 0; ; attempt++) {
@@ -33,7 +43,7 @@ export class JsonStore {
     for (const d of [dir, ...folders.map((f) => join(dir, f))]) {
       try {
         for (const f of readdirSync(d)) {
-          const pid = Number(/\.json\.(\d+)\.tmp$/.exec(f)?.[1]);
+          const pid = Number(/\.json(?:\.copy)?\.(\d+)\.tmp$/.exec(f)?.[1]);
           if (pid && pid !== process.pid && !alive(pid)) rmSync(join(d, f), { force: true });
         }
       } catch { /* no folder yet */ }
@@ -45,11 +55,19 @@ export class JsonStore {
   }
 
   read<T>(name: string, fallback: T, validate?: (v: unknown) => v is T): T {
-    try {
-      const v = JSON.parse(readFileSync(this.path(name), "utf8"));
-      return validate && !validate(v) ? fallback : (v as T);
-    } catch {
-      return fallback;
+    const from = (file: string): T => {
+      const v = JSON.parse(readFileSync(this.path(file), "utf8"));
+      if (validate && !validate(v)) throw new Error("not what Toolstat wrote");
+      return v as T;
+    };
+    try { return from(name); }
+    catch (e) {
+      if (!TWICE.has(name) || (e as NodeJS.ErrnoException).code === "ENOENT") return fallback;
+      try {
+        const v = from(copyOf(name));
+        this.log?.write("error", "store-second-copy", { file: name });
+        return v;
+      } catch { return fallback; }
     }
   }
 
@@ -95,9 +113,9 @@ export class JsonStore {
       try {
         const p = this.path(name);
         await fsp.mkdir(dirname(p), { recursive: true });
-        const tmp = `${p}.${process.pid}.tmp`;
-        await fsp.writeFile(tmp, JSON.stringify(w.value));
-        await replace(tmp, p);
+        const text = JSON.stringify(w.value);
+        await put(p, text);
+        if (TWICE.has(name)) await put(this.path(copyOf(name)), text).catch(() => { /* the file itself is on disk */ });
       } catch (e) {
         this.failed(name, e, keep ? w : undefined);
         throw e;

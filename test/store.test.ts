@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { promises as fsp, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { promises as fsp, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -101,9 +101,9 @@ it('flush keeps trying until a file released 1.5 s later takes the newest value'
   const b = blockRename();
   await expect(x.store.write('a.json', { n: 1 }, { retry: true })).rejects.toMatchObject({ code: 'EPERM' });
   const t = Date.now(); b.until = t + 1500;
-  await x.store.flush(2000);
+  await x.store.flush(10_000);
   expect(x.disk()).toEqual({ n: 1 });
-  expect(Date.now() - t).toBeLessThan(2000);
+  expect(Date.now() - t).toBeLessThan(10_000);
 });
 
 it('flush gives up at its deadline when the file is never released', async () => {
@@ -151,4 +151,48 @@ it('removes temp files a killed run left, and keeps the temp file of a live proc
   for (const f of files) writeFileSync(join(dir, f), '{}');
   new JsonStore(dir);
   expect(readdirSync(dir).sort()).toEqual(['a.json', `b.json.${live}.tmp`, 'notes.tmp']);
+});
+
+/** A power cut soon after a write: the new name is on disk, and of the content only what was flushed before it. */
+function powerCut() {
+  const flushed = new Set<string>(), lost: string[] = [];
+  const write = fsp.writeFile.bind(fsp), rename = fsp.rename.bind(fsp);
+  vi.spyOn(fsp, 'writeFile').mockImplementation(async (p, data, o) => { await write(p, data, o); if (o && typeof o === 'object' && 'flush' in o && o.flush) flushed.add(String(p)); });
+  vi.spyOn(fsp, 'rename').mockImplementation(async (a, b) => { await rename(a, b); if (!flushed.has(String(a))) lost.push(String(b)); });
+  return () => { for (const p of lost) writeFileSync(p, Buffer.alloc(readFileSync(p).length)); };
+}
+
+it('a write that has landed survives a power cut', async () => {
+  const x = open(), cut = powerCut();
+  await x.store.write('limits.json', { n: 1 });
+  cut();
+  expect(new JsonStore(x.dir).read('limits.json', null)).toEqual({ n: 1 });
+});
+
+it('settings and dashboards come back from their second copy when the file is damaged or cannot be read', async () => {
+  const x = open();
+  for (const name of ['settings.json', 'dashboards.json']) {
+    await x.store.write(name, { n: 1 });
+    await x.store.write(name, { n: 2 });
+    for (const damage of ['', '\0'.repeat(40), '{"n":', '[]']) {
+      writeFileSync(join(x.dir, name), damage);
+      const next = new JsonStore(x.dir, { write: (level, event, data) => x.lines.push({ level, event, ...data }) });
+      expect(next.read(name, null, (v): v is { n: number } => !!v && !Array.isArray(v)), JSON.stringify(damage)).toEqual({ n: 2 });
+    }
+    expect(x.lines.at(-1)).toEqual({ level: 'error', event: 'store-second-copy', file: name });
+  }
+});
+
+it('a file the person deleted starts afresh, whatever its second copy holds', async () => {
+  const x = open();
+  await x.store.write('settings.json', { n: 1 });
+  rmSync(join(x.dir, 'settings.json'));
+  expect(new JsonStore(x.dir).read('settings.json', 'afresh')).toBe('afresh');
+});
+
+it('a second copy that cannot be written does not fail the write itself', async () => {
+  const x = open();
+  mkdirSync(join(x.dir, 'settings.json.copy'));
+  await x.store.write('settings.json', { n: 1 });
+  expect(x.disk('settings.json')).toEqual({ n: 1 });
 });

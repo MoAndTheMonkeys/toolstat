@@ -6,17 +6,17 @@ import GridLayout from "react-grid-layout";
 import { createScaledStrategy, gridBounds, minMaxSize, verticalCompactor, type Compactor, type Layout, type LayoutConstraint, type LayoutItem } from "react-grid-layout/core";
 import "react-grid-layout/css/styles.css";
 import {
-  aboutOf, AVG_LABEL, CELLS_LABEL, duelHourly, ELEMENT_ORDER, ELEMENTS, GROUP_LABEL, HEIGHTS, MEASURE_LABEL, newElement, placeInOrder, RANGE_IDS, SECTIONS, WIDTHS,
+  aboutOf, AVG_LABEL, CELLS_LABEL, duelHourly, ELEMENT_ORDER, ELEMENTS, GROUP_LABEL, HEIGHTS, MAX_CHARTS, MEASURE_LABEL, newElement, placeInOrder, RANGE_IDS, SECTIONS, WIDTHS,
   type Dashboard, type DashElement, type DuelAvg, type ElementKind, type ElementMeasure, type HeatCells, type ElWidth, type GroupDim, type Scope,
 } from "@shared/dashboards";
-import { burn, costMix, duel, facets, flow, heat, parts, readWritten, scopeOf, selectShared, series, spark, table, totals, unpricedModels, type Price } from "@shared/dashdata";
-import { fmtDate, fmtDayShort, fmtTokens, OTHER, period, RANGES, UNATTRIBUTED } from "@shared/query";
+import { burn, costMix, duel, facets, flow, heat, inScope, parts, projectColors, readWritten, scopeOf, selectShared, series, spark, table, totals, unpricedModels, type Price } from "@shared/dashdata";
+import { fmtCount, fmtDate, fmtDayShort, fmtTokens, OTHER, period, RANGES, UNATTRIBUTED } from "@shared/query";
 import { limitLines } from "@shared/limit-rows";
 import { LIMIT_TOOLS, sourceTool, TOOL_NAMES, type AppSnapshot, type DashRange, type LimitSourceId, type LimitToolId, type ToolId, type UsageRecord } from "@shared/types";
 import { ProjectIcon } from "../icons";
 import { Dialog, Icon } from "../ui";
 import { Heartbeat, ToolLimits } from "../views/Limits";
-import { BarsChart, BurnTile, CostMixChart, Delta, DuelChart, FlowChart, fmtMeasure, HeatmapChart, Kpis, NumberTile, TableChart, TimeChart, UnpricedNote, type Colorer, type Look, type Namer, type Pick } from "./charts";
+import { BarsChart, BurnTile, CostMixChart, Delta, DuelChart, FlowChart, fmtMeasure, HeatmapChart, Kpis, leftOut, NumberTile, TableChart, TimeChart, UnpricedNote, type Colorer, type Look, type Namer, type Pick } from "./charts";
 import { COLS, dropped, previewStep, type Resizing, firstFree, fitPx, GAP, moveBy, reading, resizeShared, rowsFromPx, settle, snapWidth } from "./layout";
 import { costComparable, unpricedOnly } from "./unpriced";
 
@@ -45,8 +45,12 @@ export interface DashProps {
 
 const scopeCount = (s: Scope) => s.tools.length + s.models.length + s.projects.length;
 
-export function DashboardView(p: DashProps) {
-  const { d, set } = p;
+export function DashboardView(props: DashProps) {
+  const { d, set } = props;
+  // Projects take their colours from the whole history, so no two in use together share one; a colour set by hand wins.
+  const [colorsOf] = useState(projectColors), given = colorsOf(props.records), named = props.color, own = props.snap.settings.colors;
+  const color = useCallback<Colorer>((g, k) => (g === "project" && !own[`project:${k}`] && given.get(k)) || named(g, k), [given, named, own]);
+  const p = { ...props, color };
   const [library, setLibrary] = useState(false);
   const [panel, setPanel] = useState(false);
   const [undo, setUndo] = useState<{ e: DashElement; i: number } | null>(null);
@@ -145,7 +149,7 @@ export function DashboardView(p: DashProps) {
           </div>
           <div className="grow" />
           <button className="btn" aria-pressed={panel} onClick={() => setPanel(!panel)}>{panel ? "Hide selection" : `Selection${scopeCount(d.scope) ? ` (${scopeCount(d.scope)})` : ""}`}</button>
-          <button className="btn primary" onClick={() => setLibrary(true)}>{Icon.plus} Add chart</button>
+          <button className="btn primary" disabled={d.elements.length >= MAX_CHARTS} title={d.elements.length >= MAX_CHARTS ? `A dashboard holds up to ${MAX_CHARTS} charts` : undefined} onClick={() => setLibrary(true)}>{Icon.plus} Add chart</button>
           <details className="menu">
             <summary className="btn ghost" aria-label="Dashboard actions">{Icon.more}</summary>
             <div className="menubox">
@@ -206,7 +210,7 @@ export function DashboardView(p: DashProps) {
   );
 }
 
-function SelectionPanel({ d, records, now, toggle, clear, clearAll, name, color, onClose }: {
+export function SelectionPanel({ d, records, now, toggle, clear, clearAll, name, color, onClose }: {
   onClose: () => void; d: Dashboard; records: UsageRecord[]; now: number; toggle: (g: GroupDim, k: string) => void; clear: (k: keyof Scope) => void; clearAll: () => void; name: Namer; color: Colorer;
 }) {
   const [q, setQ] = useState("");
@@ -214,13 +218,13 @@ function SelectionPanel({ d, records, now, toggle, clear, clearAll, name, color,
   const section = (g: GroupDim, items: { key: string; value: number }[], title: string, searchable = false) => {
     const sel = d.scope[SCOPE_KEY[g]] as string[];
     const shown = searchable && q ? items.filter((it) => name(g, it.key).toLowerCase().includes(q.toLowerCase())) : items;
-    const max = items[0]?.value || 1;
+    const rows = searchable ? shown.filter((it, i) => i < 60 || sel.includes(it.key)) : shown, max = items[0]?.value || 1;
     return (
       <section className="facet">
         <div className="fhead"><span className="eyebrow">{title}</span>{sel.length > 0 && <button className="link" onClick={() => clear(SCOPE_KEY[g])}>Clear {sel.length}</button>}</div>
         {searchable && items.length > 8 && <input className="s fsearch" placeholder="Find a project" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a project" />}
         <div className="fitems">
-          {shown.slice(0, 60).map((it) => {
+          {rows.map((it) => {
             const on = sel.includes(it.key);
             return (
               <label key={it.key} className={`fitem ${on ? "on" : ""}`} title={g === "project" && it.key !== UNATTRIBUTED ? it.key : undefined}>
@@ -232,6 +236,7 @@ function SelectionPanel({ d, records, now, toggle, clear, clearAll, name, color,
               </label>
             );
           })}
+          {rows.length < shown.length && <div className="faint">{fmtCount(shown.length - rows.length)} more: type a name above to find one.</div>}
           {!items.length && <div className="faint">Nothing in this range.</div>}
         </div>
       </section>
@@ -270,22 +275,23 @@ export function Widget({ e, p, pick, first, last, onChange, onMove, onRemove, on
     return () => ro.disconnect();
   });
   const spec = ELEMENTS[e.kind];
-  const scope = scopeOf(p.d, e);
+  // Limits shows the tool chosen in its own menu, so a pin says nothing about it.
+  const pinned = e.kind !== "limits" && !!e.pinned, scope = scopeOf(p.d, e);
   const range = spec.ranged ? e.range : "month", sel = LIVE.has(e.kind) ? null : selectShared(p.records, scope, range, p.now), cur = sel?.cur;
   const unpriced = useMemo(() => (cur && e.measure === "cost" && e.kind !== "number" ? unpricedModels(cur, p.price) : []), [e.measure, e.kind, cur, p.price]);
   const title = e.title ?? (e.kind === "number" ? MEASURE_LABEL[e.measure] : spec.title);
-  const noHistory = e.kind !== "limits" && !p.snap.settings.folders?.some((f) => f.enabled);
+  const { folders } = p.snap.settings, noHistory = e.kind !== "limits" && !folders?.some((f) => f.enabled);
   // Every cost is priced with one current list, so a widget that shows cost names that list's date first, where a clamped line still shows it.
   const costShown = e.kind === "kpis" || e.kind === "burn" || e.kind === "costmix" || e.kind === "table" || (spec.measures.includes("cost") && e.measure === "cost");
   const priceDate = !costShown ? "" : /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])/.test(p.snap.prices.fetchedAt) ? `${fmtDate(p.snap.prices.fetchedAt)} prices. ` : "Undated prices. ";
   const pinnedText = scopeCount(scope) ? [...scope.tools.map((t) => TOOL_NAMES[t]), ...scope.models.map((m) => p.name("model", m)), ...scope.projects.map((x) => p.name("project", x))].join(", ") : "Everything";
 
   return (
-    <article ref={art} className={`el h${e.h} ${e.pinned ? "pinned" : ""}`} aria-label={title}>
+    <article ref={art} className={`el h${e.h} ${pinned ? "pinned" : ""}`} aria-label={title}>
       <header className="elhead">
         <span className="handle" aria-hidden="true">{Icon.drag}</span>
-        <div className="eltitle" title={`${spec.question}${e.pinned ? ` · Pinned to ${pinnedText}` : ""}`}>
-          <h3>{title}{e.pinned && <span className="pin"> · {pinnedText}</span>}</h3>
+        <div className="eltitle" title={`${spec.question}${pinned ? ` · Pinned to ${pinnedText}` : ""}`}>
+          <h3>{title}{pinned && <span className="pin"> · {pinnedText}</span>}</h3>
         </div>
         {spec.ranged && (
           <select className="s chip" value={e.range} aria-label={`Range of ${title}`} onChange={(ev) => onChange({ range: ev.target.value as DashRange })}>
@@ -298,8 +304,8 @@ export function Widget({ e, p, pick, first, last, onChange, onMove, onRemove, on
         <button className="ib x" title="Remove" aria-label={`Remove ${title}`} onClick={onRemove}>{Icon.close}</button>
       </header>
       {(!p.focus || priceDate) && <p className="elabout">{priceDate}{!p.focus && aboutOf(e, range)}</p>}
-      <div className="elbody">{noHistory ? <div className="cempty">No history read yet. Add a folder in Settings.</div> : e.kind === "limits" ? <LimitsBody p={p} tool={e.tool} />
-        : e.kind === "heartbeat" ? <Heartbeat records={p.records} now={p.now} name={p.name} color={p.color} hideNames={e.hideNames} />
+      <div className="elbody">{noHistory ? <div className="cempty">{folders?.length ? "Every history folder is unticked. Tick one in Settings, Data." : "No usage yet. Use a coding tool and it shows here by itself. Is its history elsewhere? Add that folder in Settings, Data."}</div> : e.kind === "limits" ? <LimitsBody p={p} tool={e.tool} />
+        : e.kind === "heartbeat" ? <HeartbeatBody p={p} scope={scope} hideNames={e.hideNames} />
         : <Chart e={e} p={p} pick={pick} scope={scope} range={range} sel={sel!} />}</div>
       {!noHistory && unpriced.length > 0 && <UnpricedNote models={unpriced} name={p.name} hide={e.hideNames} />}
     </article>
@@ -311,7 +317,8 @@ const WIDTH_LABEL: Record<ElWidth, string> = { 3: "¼", 4: "⅓", 6: "½", 8: "�
 function WidgetMenu({ e, range, first, last, onChange, onMove, onRemove, pin, limitTools }: { e: DashElement; range: DashRange; first: boolean; last: boolean; onChange: (p: Partial<DashElement>) => void; onMove: (by: -1 | 1) => void; onRemove: () => void; pin: () => void; limitTools: LimitToolId[] }) {
   const { groups, measures } = ELEMENTS[e.kind];
   const ref = useRef<HTMLDetailsElement>(null);
-  const close = () => { if (ref.current) ref.current.open = false; };
+  // A key press counts no clicks. It closes the menu it stands in, so the focus goes to the menu's own button, not off the page.
+  const close = (ev: React.MouseEvent) => { const menu = ref.current; if (!menu) return; menu.open = false; if (!ev.detail) menu.querySelector("summary")?.focus(); };
   return (
     <details className="menu wmenu" ref={ref}>
       <summary className="ib" aria-label="Widget options" title="Options">{Icon.more}</summary>
@@ -324,10 +331,10 @@ function WidgetMenu({ e, range, first, last, onChange, onMove, onRemove, pin, li
         <div className="mrow">Width<div className="seg sm">{WIDTHS.map((w) => <button key={w} aria-pressed={e.w === w} onClick={() => onChange({ w, keepWidth: true })}>{WIDTH_LABEL[w]}</button>)}</div></div>
         <div className="mrow">Height<div className="seg sm">{HEIGHTS.map(({ h, label }) => <button key={h} aria-pressed={e.h === h} onClick={() => onChange({ h })}>{label}</button>)}</div></div>
         <label className="mrow check"><input type="checkbox" checked={e.hideNames} onChange={() => onChange({ hideNames: !e.hideNames })} />Hide names: colours only</label>
-        <label className="mrow check"><input type="checkbox" checked={!!e.pinned} onChange={pin} />Pin to the current selection</label>
+        {e.kind !== "limits" && <label className="mrow check"><input type="checkbox" checked={!!e.pinned} onChange={pin} />Pin to the current selection</label>}
         <hr />
-        <button disabled={first} onClick={() => { onMove(-1); close(); }}>Move earlier</button>
-        <button disabled={last} onClick={() => { onMove(1); close(); }}>Move later</button>
+        <button disabled={first} onClick={(ev) => { onMove(-1); close(ev); }}>Move earlier</button>
+        <button disabled={last} onClick={(ev) => { onMove(1); close(ev); }}>Move later</button>
         <button className="danger" onClick={onRemove}>Remove</button>
       </div>
     </details>
@@ -343,21 +350,30 @@ function LimitsBody({ p, tool }: { p: DashProps; tool: LimitToolId | null }) {
   const lines = limitLines(p.snap, tool ?? undefined);
   const off = (p.snap.settings.hiddenLimits ?? []).some((k) => k.endsWith("/*") && (!tool || sourceTool(k.slice(0, -2) as LimitSourceId) === tool));
   if (!lines.length && (off || limitLines(p.snap, tool ?? undefined, []).length)) return <div className="cempty">Every row here is turned off in Settings, Limits.</div>;
-  if (!lines.length) return <div className="cempty">{tool ? TOOL_NAMES[tool] : "No tool with plan limits"} is not on this computer yet. The Limits page has the install links.</div>;
+  if (!lines.length) return <div className="cempty">{tool ? `${TOOL_NAMES[tool]} is not` : "No tool with plan limits is"} on this computer yet. The Limits page has the install links.</div>;
   return <div className="wlimits">{lines.map((l) => <ToolLimits key={l.source} snap={p.snap} id={l.tool} source={l.source} account={l.account} now={p.now} compact />)}</div>;
+}
+
+function HeartbeatBody({ p, scope, hideNames }: { p: DashProps; scope: Scope; hideNames: boolean }) {
+  let from = p.records.length; // records are in time order, so only the last hour is read
+  while (from && p.now - p.records[from - 1].ts < 3600e3) from--;
+  const hour = p.records.slice(from), mine = hour.filter((r) => inScope(r, scope));
+  if (hour.length && !mine.length) return <div className="cempty">No recorded usage in the last hour for this selection.</div>;
+  return <Heartbeat records={mine} now={p.now} name={p.name} color={p.color} hideNames={hideNames} />;
 }
 
 type Selection = ReturnType<typeof selectShared>;
 function Chart({ e, p, pick, scope, range, sel }: { e: DashElement; p: DashProps; pick: Pick; scope: Scope; range: DashRange; sel: Selection }) {
-  // A previous period is comparable only when every tool in the selection has history from its start.
-  const starts = (Object.entries(p.snap.history.earliest) as [ToolId, number | null][]).filter(([t, at]) => at != null && (!scope.tools.length || scope.tools.includes(t)));
+  const prev = e.kind === "kpis" || e.kind === "number" ? sel.prev : null, all = e.kind === "duel" ? p.records : null;
+  // A previous period is comparable only when every tool with usage in the selection has history from its start.
+  const held = useMemo(() => { const t = new Set<ToolId>(); if (prev) for (const list of [sel.cur, prev]) for (const r of list) t.add(r.tool); return t; }, [sel.cur, prev]);
+  const starts = (Object.entries(p.snap.history.earliest) as [ToolId, number | null][]).filter(([t, at]) => at != null && held.has(t));
   const late = starts.filter(([, at]) => at! > sel.P.prevStart).sort((a, b) => b[1]! - a[1]!)[0];
   const comparable = p.snap.history.complete && !late;
   const why = !p.snap.history.complete ? "Still reading history" : late ? `${TOOL_NAMES[late[0]]} history starts ${fmtDayShort(late[1]!)}` : "";
 
   // A period's buckets change when its start or their number does, so the clock alone draws nothing again. Only the
   // duel looks past its period, for each model's first day.
-  const prev = e.kind === "kpis" || e.kind === "number" ? sel.prev : null, all = e.kind === "duel" ? p.records : null;
   const draw = useMemo(() => chart(e, sel, scope, range, p.records, p.now, p.price, comparable, why), [e, sel.cur, prev, sel.P.start, sel.P.buckets.length, scope, range, all, p.price, comparable, why]);
   return useMemo(() => draw({ g: e.group, name: p.name, color: p.color, pick, hide: e.hideNames }), [draw, e, p.name, p.color, pick]);
 }
@@ -375,7 +391,7 @@ function chart(e: DashElement, sel: Selection, scope: Scope, range: DashRange, r
     case "kpis": { const a = totals(cur, price), b = totals(prev, price); return () => <Kpis cur={a} prev={b} comparable={comparable} why={why} />; }
     case "number": {
       const a = totals(cur, price), b = totals(prev, price), k = measure === "total" ? "tokens" : measure, line = spark(cur, P, measure, price);
-      return () => <NumberTile value={k === "cost" && unpricedOnly(a) ? "Unpriced" : fmt(a[k])} label={e.title ? `${MEASURE_LABEL[measure]}, ${RANGES[range].label.toLowerCase()}` : RANGES[range].label} note={k === "cost" && a.unpriced ? `${a.unpriced.toLocaleString()} unpriced responses not included` : undefined}
+      return () => <NumberTile value={k === "cost" && unpricedOnly(a) ? "Unpriced" : fmt(a[k])} label={e.title ? `${MEASURE_LABEL[measure]}, ${RANGES[range].label.toLowerCase()}` : RANGES[range].label} note={k === "cost" && a.unpriced ? leftOut(a.unpriced) : undefined}
         delta={k === "cost" && !costComparable(a, b) ? null : <Delta a={a[k]} b={b[k]} comparable={comparable} why={why} />} spark={line} />;
     }
     case "activity": { const s = series(cur, P, group, measure, price, LIMIT); return (look) => <TimeChart data={{ ...s, range }} fmt={fmt} look={look} aria={`Usage over time, stacked by ${by}`} />; }
@@ -387,7 +403,8 @@ function chart(e: DashElement, sel: Selection, scope: Scope, range: DashRange, r
     }
     case "heatmap": { const h = heat(cur, measure, price, group, LIMIT); return (look) => <HeatmapChart {...h} cells={e.cells} m={measure} look={look} />; }
     case "flow": { const of = (limit: number) => flow(cur, measure, price, limit); return (look) => <FlowChart of={of} m={measure} look={look} />; }
-    case "bars": { const top = parts(cur, group, measure, price, 10), more = () => parts(cur, group, measure, price, Infinity); return (look) => <BarsChart parts={top} more={more} fmt={fmt} look={look} />; }
+    // Another range, measure, grouping or selection opens on its top rows; new usage alone keeps the full list open.
+    case "bars": { const top = parts(cur, group, measure, price, 10), more = () => parts(cur, group, measure, price, Infinity); return (look) => <BarsChart key={JSON.stringify([range, group, measure, scope])} parts={top} more={more} fmt={fmt} look={look} />; }
     case "costmix": { const m = costMix(cur, price); return (look) => <CostMixChart m={m} look={look} />; }
     case "table": { const rows = table(cur, group, price); return (look) => <TableChart rows={rows} g={group} look={look} />; }
   }

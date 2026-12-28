@@ -18,6 +18,47 @@ const tmp = () => { const d = mkdtempSync(join(tmpdir(), "toolstat-lines-")); di
 afterEach(() => { for (const d of dirs) rmSync(d, { recursive: true, force: true }); dirs = []; });
 const src = (dir: string): Source[] => [{ tool: "claude", dir, match: (n) => n.endsWith(".jsonl") }];
 
+it("reads the first reply after a UTF-8 BOM and resumes across a split character and CRLF", async () => {
+  const d = tmp(), f = join(d, "s.jsonl"), db = new HistoryDb();
+  const bytes = Buffer.from("\uFEFF" + line("one", 4).replace("proj", "📚").replace("\n", "\r\n"));
+  const cut = bytes.indexOf("📚") + 2;
+  writeFileSync(f, bytes.subarray(0, cut));
+  await scan(src(d), db);
+  expect(db.files[f].offset).toBe(0);
+  writeFileSync(f, bytes.subarray(cut), { flag: "a" });
+  await scan(src(d), db);
+  expect(mergedRecords(db)).toMatchObject([{ project: "/home/u/📚", output: 4 }]);
+  expect(db.files[f]).toMatchObject({ offset: bytes.length, skipped: 0 });
+  db.close();
+});
+
+it("reads Claude, Kimi and Pi records with spaces around JSON colons", async () => {
+  const d = tmp(), db = new HistoryDb();
+  writeFileSync(join(d, "c.jsonl"), line("one", 4).replace('"type":"assistant"', '"type" : "assistant"'));
+  const agent = join(d, "session", "agents", "main");
+  mkdirSync(agent, { recursive: true });
+  writeFileSync(join(agent, "wire.jsonl"), '{"type": "usage.record", "usageScope": "turn", "time": 1000, "usage": {"inputOther": 2, "output": 3}}\n');
+  writeFileSync(join(d, "p.jsonl"), '{"type": "session", "cwd": "/work/books"}\n{"type": "usage", "timestamp": "2026-10-24T09:00:00Z", "usage": {"input": 6, "output": 7}}\n');
+  await scan([
+    { tool: "claude", dir: d, match: (n) => n === "c.jsonl" },
+    { tool: "kimi", dir: d, match: (n) => n === "wire.jsonl" },
+    { tool: "pi", dir: d, match: (n) => n === "p.jsonl" },
+  ], db);
+  expect(mergedRecords(db).map((r) => [r.tool, r.output, r.project]).sort()).toEqual([
+    ["claude", 4, "/home/u/proj"], ["kimi", 3, null], ["pi", 7, "/work/books"],
+  ]);
+  db.close();
+});
+
+it("an out-of-range token count cannot stop the whole history read", async () => {
+  const d = tmp(), db = new HistoryDb();
+  writeFileSync(join(d, "s.jsonl"), line("good", 7) + line("broken", 2 ** 60));
+  await scan(src(d), db);
+  expect(db.change().added.map(([, r]) => r.output)).toEqual([7]);
+  expect(db.files[join(d, "s.jsonl")].skipped).toBe(1);
+  db.close();
+});
+
 describe("long lines", () => {
   it("a 20 MB single line reads as one record", async () => {
     const d = tmp();

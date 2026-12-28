@@ -37,6 +37,7 @@ describe("unpriced in cost charts", () => {
     expect(costComparable(T(5, 0, 2), T(0, 3, 3))).toBe(false);
     expect(costComparable(T(0, 2, 2), T(1, 0, 1))).toBe(false);
     expect(costComparable(T(5, 0, 2), T(0, 0, 0))).toBe(true);
-    expect(costComparable(T(5, 0, 2), T(1, 2, 3))).toBe(true);
+    expect(costComparable(T(5, 1, 3), T(1, 1, 3)), "the same part of both is priced").toBe(true);
+    expect(costComparable(T(5, 0, 2), T(1, 2, 3)), "most of the period before is not").toBe(false);
   });
 });

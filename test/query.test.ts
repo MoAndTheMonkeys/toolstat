@@ -43,6 +43,22 @@ describe("periods", () => {
       process.env.TZ = prev;
     }
   });
+  it.each([["America/Santiago", "2026-09-06"], ["Africa/Cairo", "2026-04-24"], ["Asia/Beirut", "2026-03-29"]])("in %s, where the clock skips midnight on %s, every later day still starts at midnight", (zone, skipped) => {
+    const prev = process.env.TZ;
+    process.env.TZ = zone;
+    try {
+      const [y, m, d] = skipped.split("-").map(Number), at = (day: number, h: number) => new Date(y, m - 1, day, h).getTime();
+      const month = period("30d", "day", at(d + 10, 12));
+      expect(month.buckets).toHaveLength(30);
+      for (const b of month.buckets) expect(new Date(b.t).getHours(), new Date(b.t).toString()).toBe(new Date(b.t).getDate() === d && new Date(b.t).getMonth() === m - 1 ? 1 : 0);
+      // On the day itself, the week and the month still reach back to their own first midnight.
+      const week = new Date(period("week", "day", at(d, 15)).start), first = new Date(period("month", "day", at(d, 15)).start);
+      expect([week.getDay(), week.getHours()]).toEqual([1, 0]);
+      expect([first.getDate(), first.getHours()]).toEqual([1, 0]);
+    } finally {
+      process.env.TZ = prev;
+    }
+  });
   it("hours stay whole through the repeated daylight-saving hour", () => {
     const prev = process.env.TZ;
     process.env.TZ = "America/New_York";
@@ -71,6 +87,12 @@ describe("project names", () => {
     expect(n("/x/a/web/app")).toBe("a/web/app");
     expect(n("/x/b/web/app")).toBe("b/web/app");
     expect(n("/y/app")).toBe("y/app");
+  });
+  it("tells apart the worktrees of one repository that all end in the repository's own name", () => {
+    // Codex keeps each worktree as worktrees/<id>/<repository>.
+    const w = (id: string) => `/h/.codex/worktrees/${id}/paper-boat`, other = "/r/paper-boat/.claude/worktrees/agent-1", repo = "/r/paper-boat";
+    const n = projectNamer([repo, w("1a2b"), w("3c4d"), other], { [w("1a2b")]: repo, [w("3c4d")]: repo, [other]: repo });
+    expect([repo, w("1a2b"), w("3c4d"), other].map(n)).toEqual(["paper-boat", "paper-boat › 1a2b/paper-boat", "paper-boat › 3c4d/paper-boat", "paper-boat › agent-1"]);
   });
   it("groups a worktree under its repository only when Git metadata says so", () => {
     const repoOf = { "/r/garden-planner/.claude/worktrees/agent-1": "/r/garden-planner" };

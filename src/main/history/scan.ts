@@ -2,7 +2,7 @@
 // from where the last read stopped, and only complete lines are consumed.
 import { createHash, type Hash } from "node:crypto";
 import { createReadStream, lstatSync, promises as fsp, readdirSync, readFileSync, realpathSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { DB_TOOLS, TOOL_NAMES, type DbError, type ToolId } from "@shared/types";
 import type { HistoryDb } from "./db";
 import {
@@ -22,18 +22,20 @@ import { DB_FILE, dbFailure, missingName, readDb } from "./sqlite";
 
 /**
  * How long a database that failed to read waits before it is tried again unchanged. A lock or missing tables clear with a
- * write, which changes the file and brings it back at once; one that stays broken costs a read (up to SQLite's 2 s wait
- * for a lock) on the main process at a walk at most every 10 minutes.
+ * write, which changes the file and brings it back at once; one that stays broken costs a read on the main process
+ * at a walk at most every 10 minutes.
  */
 export const RETRY_FAILED_MS = 10 * 60_000;
 
 /** Bump when parsing rules change so cached results are rebuilt. */
-export const READER_VERSION = 16;
+export const READER_VERSION = 17;
 
 export interface FileEntry {
   tool: ToolId;
   size: number;
   mtimeMs: number;
+  /** A restored file can keep its modified time but still have a new change time. */
+  ctimeMs?: number;
   ino: number;
   /** Bytes consumed, always at a line boundary. */
   offset: number;
@@ -75,9 +77,9 @@ export interface Source {
 }
 
 /** A file's stat; a database counts its write-ahead log too, where new rows land first. */
-export async function statPath(path: string, tool: ToolId): Promise<{ size: number; mtimeMs: number; ino: number }> {
+export async function statPath(path: string, tool: ToolId): Promise<Pick<FileEntry, "size" | "mtimeMs" | "ctimeMs" | "ino">> {
   const st = await fsp.stat(path);
-  if (!DB_TOOLS.has(tool)) return { size: st.size, mtimeMs: st.mtimeMs, ino: st.ino };
+  if (!DB_TOOLS.has(tool)) return { size: st.size, mtimeMs: st.mtimeMs, ctimeMs: st.ctimeMs, ino: st.ino };
   const wal = await fsp.stat(`${path}-wal`).catch(() => null);
   return { size: st.size + (wal?.size ?? 0), mtimeMs: Math.max(st.mtimeMs, wal?.mtimeMs ?? 0), ino: st.ino };
 }
@@ -96,13 +98,13 @@ async function hashPrefix(path: string, end: number, h: Hash): Promise<void> {
 /** Folder reads and stats one listing keeps in flight: enough to keep libuv's threads busy, far below an open-file limit. */
 const LIST_AT_ONCE = 16;
 
-type Listed = { path: string; size: number; mtimeMs: number; ino: number };
+type Listed = { path: string } & Awaited<ReturnType<typeof statPath>>;
 
 /** Recursively list matching files with their stat, in depth-first directory order. Missing folders are an empty list. */
-export async function listFiles(src: Source): Promise<Listed[]> {
+export async function listFiles(src: Source, onFailure?: (path: string, e: unknown) => void): Promise<Listed[]> {
   if (src.db) {
     const path = join(src.dir, src.db);
-    try { return [{ path, ...(await statPath(path, src.tool)) }]; } catch { return []; /* no database yet */ }
+    try { return [{ path, ...(await statPath(path, src.tool)) }]; } catch (e) { onFailure?.(path, e); return []; }
   }
   let active = 0;
   const waiting: (() => void)[] = [];
@@ -116,7 +118,8 @@ export async function listFiles(src: Source): Promise<Listed[]> {
     let entries;
     try {
       entries = await limited(() => fsp.readdir(dir, { withFileTypes: true }));
-    } catch {
+    } catch (e) {
+      onFailure?.(dir, e);
       return [];
     }
     const found = await Promise.all(entries.map(async (e): Promise<Listed[]> => {
@@ -125,8 +128,9 @@ export async function listFiles(src: Source): Promise<Listed[]> {
       if (!e.isFile() || !src.match(e.name)) return [];
       try {
         return [{ path: p, ...(await limited(() => statPath(p, src.tool))) }];
-      } catch {
-        return []; // vanished between readdir and stat
+      } catch (err) {
+        onFailure?.(p, err);
+        return [];
       }
     }));
     return found.flat();
@@ -149,7 +153,9 @@ export async function readLines(path: string, start: number, onLine: (line: stri
           if (nl < 0) break;
           const line = pending.length ? Buffer.concat([...pending, buf.subarray(from, nl + 1)]) : buf.subarray(from, nl + 1);
           pending = [];
-          if (line.length > 1) onLine(line.toString("utf8", 0, line.length - 1));
+          // Skip a UTF-8 BOM only for decoding. The offset and prefix hash still include its three bytes.
+          const bom = offset === 0 && line[0] === 0xef && line[1] === 0xbb && line[2] === 0xbf ? 3 : 0;
+          if (line.length > bom + 1) onLine(line.toString("utf8", bom, line.length - 1));
           onConsumed?.(line);
           offset += line.length;
           from = nl + 1;
@@ -200,10 +206,20 @@ export async function scan(
 ): Promise<ScanResult> {
   const now = opts.now ?? Date.now();
   const errors: string[] = [];
-  const listed: { path: string; size: number; mtimeMs: number; ino: number; tool: ToolId }[] = [];
+  const listed: (Listed & { tool: ToolId })[] = [];
+  const allowed = (path: string, tool: ToolId) => sources.some((s) => s.tool === tool && inside(path, s.dir));
+  const unread = new Set<string>();
+  const failed = (path: string, tool: ToolId, e: unknown) => {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return;
+    unread.add(`${tool}|${resolve(path)}`);
+    errors.push(`${TOOL_NAMES[tool]} ${DB_TOOLS.has(tool) ? "database" : "folder"}: ${fileFailure(e)}`);
+  };
   // A live read checks only the files the watcher saw grow; a full read lists every allowed folder.
-  if (opts.paths) for (const p of opts.paths) { try { listed.push({ path: p.path, ...(await statPath(p.path, p.tool)), tool: p.tool }); } catch { /* gone: the next full read keeps its usage as deleted */ } }
-  else for (const src of sources) for (const f of await listFiles(src)) listed.push({ ...f, tool: src.tool });
+  if (opts.paths) for (const p of opts.paths) {
+    if (!allowed(p.path, p.tool)) continue; // a watcher can finish its stat after the folder was unticked
+    try { listed.push({ path: p.path, ...(await statPath(p.path, p.tool)), tool: p.tool }); } catch (e) { failed(p.path, p.tool, e); }
+  }
+  else for (const src of sources) for (const f of await listFiles(src, (path, e) => failed(path, src.tool, e))) listed.push({ ...f, tool: src.tool });
   listed.sort((a, b) => b.mtimeMs - a.mtimeMs);
   let changed = false;
   const seen = new Set<string>();
@@ -211,13 +227,18 @@ export async function scan(
   for (const f of listed) {
     seen.add(f.path);
     // A file back at a deleted file's path is read from the start.
-    const old = cache.files[f.path]?.gone ? undefined : cache.files[f.path];
+    const prev = cache.files[f.path];
+    // The person may have picked just one Kimi agent, below the session's state file.
+    const projectAllowed = f.tool !== "kimi" || allowed(kimiStatePath(f.path), "kimi");
+    // A partial state file can finish writing without a change to wire.jsonl.
+    const recovered = projectAllowed && f.tool === "kimi" && prev?.tool === "kimi" && !prev.project ? sessionProject("kimi", f.path) : null;
+    const old = prev?.gone || (!projectAllowed && prev?.project) || recovered ? undefined : prev;
     // A tool's one database can change in place without moving its size or time, so every full read rereads it. A
     // folder of conversation databases is too large for that (agy's: over a gigabyte), and agy writes through the log.
     // A database that failed to read is tried again when it changes, and otherwise at most every RETRY_FAILED_MS.
     const due = old?.dbError ? Math.abs(now - (old.failedAt ?? 0)) >= RETRY_FAILED_MS : !!DB_FILE[f.tool];
     const recheck = !opts.quick && (old?.unchecked || due);
-    if (old && old.ino === f.ino && old.size === f.size && old.mtimeMs === f.mtimeMs && !recheck) {
+    if (old && (old.tool === f.tool || allowed(f.path, old.tool)) && old.ino === f.ino && old.size === f.size && old.mtimeMs === f.mtimeMs && old.ctimeMs === f.ctimeMs && !recheck) {
       done++;
       continue;
     }
@@ -261,7 +282,7 @@ export async function scan(
     }
     const entry: FileEntry = same
       ? { ...old!, codex: old!.codex ? structuredClone(old!.codex) : undefined, muse: old!.muse ? { ...old!.muse } : undefined }
-      : { tool: f.tool, size: 0, mtimeMs: 0, ino: f.ino, offset: 0, prefixHash: "", skipped: 0, lines: 0, codex: f.tool === "codex" ? newCodexState() : undefined, muse: f.tool === "muse" ? newMuseState() : undefined, project: sessionProject(f.tool, f.path) };
+      : { tool: f.tool, size: 0, mtimeMs: 0, ino: f.ino, offset: 0, prefixHash: "", skipped: 0, lines: 0, codex: f.tool === "codex" ? newCodexState() : undefined, muse: f.tool === "muse" ? newMuseState() : undefined, project: projectAllowed ? recovered ?? sessionProject(f.tool, f.path) : null };
     const counters = newCounters(), records: KeyedRecord[] = [];
     const session = f.tool === "kimi" ? kimiSession(f.path) : "";
     const tool = f.tool as LineTool;
@@ -286,6 +307,7 @@ export async function scan(
       entry.prefixHash = h.digest("hex");
       entry.size = f.size;
       entry.mtimeMs = f.mtimeMs;
+      entry.ctimeMs = f.ctimeMs;
       read = true;
     } catch (e) {
       const dir = sources.find((s) => s.tool === f.tool && inside(f.path, s.dir))?.dir;
@@ -302,7 +324,13 @@ export async function scan(
     if (seen.has(p)) continue;
     running.delete(p);
     const moved = cache.files[p].tool === "codex" && codexNames.has(basename(p));
-    if (!moved && sources.some((s) => inside(p, s.dir))) {
+    if (!moved && allowed(p, cache.files[p].tool)) {
+      // A failure to list a folder tells us nothing about which of its files still exist.
+      if (unread.size) {
+        let at = resolve(p);
+        while (!unread.has(`${cache.files[p].tool}|${at}`) && dirname(at) !== at) at = dirname(at);
+        if (unread.has(`${cache.files[p].tool}|${at}`)) continue;
+      }
       if (!cache.files[p].gone) { cache.set(p, { ...cache.files[p], gone: true }); changed = true; }
     } else {
       // A folder the user no longer allows: its usage leaves with it.
@@ -351,6 +379,11 @@ const inside = (path: string, dir: string) => within(path, dir) || within(path, 
  */
 export function normalizeProject(p: string | null): string | null {
   if (!p) return p;
+  if (LONG_PREFIX.test(p)) {
+    const plain = p.slice(4);
+    if (DRIVE.test(plain)) p = plain;
+    else if (/^UNC\\/i.test(plain)) p = "\\\\" + plain.slice(4);
+  }
   if (DRIVE.test(p)) {
     const n = (p[0].toUpperCase() + p.slice(1).replace(/\//g, "\\")).replace(/^(.{3,}?)\\+$/, "$1"); // a drive root keeps its backslash
     // shortcut: a folder missing at its first read keeps its short name until restart; drop the memo if that shows.
@@ -412,13 +445,14 @@ export function startFolder(cwd: string | null, s: Starts): string | null {
 
 /** A Kimi wire file sits at <session>/agents/<agent>/wire.jsonl. */
 const kimiSession = (path: string) => basename(dirname(dirname(dirname(path))));
+const kimiStatePath = (path: string) => join(dirname(dirname(dirname(path))), "state.json");
 
 /** The working folder of a Grok or Kimi session, from where the file sits; null for other tools or when unknown. */
 export function sessionProject(tool: ToolId, path: string): string | null | undefined {
   if (tool === "grok") return grokProject(basename(dirname(dirname(path))));
   if (tool !== "kimi") return undefined;
   try {
-    const cwd = JSON.parse(readFileSync(join(dirname(dirname(dirname(path))), "state.json"), "utf8"))?.cwd;
+    const cwd = JSON.parse(readFileSync(kimiStatePath(path), "utf8"))?.cwd;
     return typeof cwd === "string" && cwd ? cwd : null;
   } catch { return null; }
 }

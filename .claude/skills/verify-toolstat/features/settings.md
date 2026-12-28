@@ -5,7 +5,7 @@ Six sections, one shown at a time, picked from the list `nav[aria-label="Setting
 ## Sub-features
 
 - `set-limits` (Limits) check Interval, and the Limits rows grouped by tool: one switch per account, its windows as checkboxes under it.
-- `set-accounts` (Accounts) the sign-ins of a tool that has two or more, and the hub form behind "I use a CLIProxyAPI hub".
+- `set-accounts` (Accounts) each tool's sign-ins with their last answer, and the hub form behind "I use a CLIProxyAPI hub".
 - `set-look` (Appearance) Theme, Background, Spacing, Motion, Project icons, colours.
 - `set-folders` and `set-tools` (Data) the folders that are read, where each tool was found, and prices.
 - `set-diag` (Privacy and logs) Open logs folder and Copy diagnostics.
@@ -26,6 +26,6 @@ Preconditions: `drive launch --run set --seed ready`; wait about 10 s for the fi
 
 ## Gotchas
 
-- Limits row switches list only the rows a tool has reported in this run, so wait for the first readings.
+- Every line of the Limits page has a switch from the start; its windows appear as checkboxes after the first reading, so wait for that before clicking one.
 - Open logs folder opens Explorer on the screen: it is a real window. Close it afterwards.
 - Copy diagnostics writes to the real clipboard, shared with the person's session.

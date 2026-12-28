@@ -1,5 +1,5 @@
 // Small shared pieces: icons, notes, change badges, glyphs and colours.
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { familyColor, familyOf, forTheme, HARNESS, modelShades, projectColor, type ColorOverrides } from "@shared/colors";
 import { UNATTRIBUTED, OTHER } from "@shared/query";
 import { TOOL_IDS, TOOL_NAMES, type Dim, type ToolId } from "@shared/types";
@@ -53,9 +53,10 @@ export function Note({ warn, bad, children }: { warn?: boolean; bad?: boolean; c
 const LOGOS = import.meta.glob<string>("./logos/*.svg", { query: "?raw", import: "default", eager: true });
 export const TOOL_COLOR = Object.fromEntries(TOOL_IDS.map((t) => [t, `var(--c-${t})`])) as Record<ToolId, string>;
 
-/** The tool's own logo (logos/README.md), from files bundled with the app. */
+/** The tool's own logo (logos/README.md), from files bundled with the app. Each copy names its own gradients and masks: a name shared with a copy on a hidden page draws nothing. */
 export function Glyph({ tool }: { tool: ToolId }) {
-  return <span className="glyph" aria-hidden="true" title={TOOL_NAMES[tool]} dangerouslySetInnerHTML={{ __html: LOGOS[`./logos/${tool}.svg`] }} />;
+  const own = useId(), logo = useMemo(() => LOGOS[`./logos/${tool}.svg`].replace(/(\bid="|url\(#|href="#)([^")]+)/g, `$1$2${own}`), [tool, own]);
+  return <span className="glyph" aria-hidden="true" title={TOOL_NAMES[tool]} dangerouslySetInnerHTML={{ __html: logo }} />;
 }
 
 /** Fixed colours (shared/colors.ts), given every model of the history with its tool, in the order they first appeared. */

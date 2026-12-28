@@ -29,6 +29,7 @@ describe("recognising a history file", () => {
     expect(kindOf("wire.jsonl", kimi)).toBe("kimi");
     expect(kindOf("x.jsonl", pi)).toBe("pi");
     expect(kindOf("x.jsonl", other)).toBe("unknown");
+    for (const head of ["\uFEFF" + pi, pi.replace('"type":"session"', '"type" : "session"')]) expect(kindOf("x.jsonl", head)).toBe("pi");
     expect(kindOf("x.jsonl", JSON.stringify({ type: "session", id: "s", timestamp: "2025-11-01T10:00:00.000Z", cwd: "C:\\" }))).toBe("pi");
     const pasted = JSON.stringify({ type: "user", isSidechain: false, sessionId: "s", message: { content: "x".repeat(300_000) } });
     expect(kindOf("s.jsonl", pasted.slice(0, 256 * 1024))).toBe("claude");
@@ -38,6 +39,13 @@ describe("recognising a history file", () => {
 });
 
 describe("searching a folder", () => {
+  it("finds Codex and Kimi under a shared sessions folder even when Pi is found first", async () => {
+    const root = tmp(), dir = join(root, "sessions");
+    put(join(dir, "2026-12-08T09-00-00-000Z_a1b2c3d4.jsonl"), pi);
+    put(join(dir, "2026", "rollout-a.jsonl"), codex);
+    put(join(dir, "other", "wire.jsonl"), kimi);
+    expect((await discover(root)).found.map((f) => [f.kind, f.files]).sort()).toEqual([["codex", 1], ["kimi", 1], ["pi", 1]]);
+  });
   it("finds each tool's history folder, including a second Claude Code home, and skips heavy folders", async () => {
     const home = tmp();
     put(join(home, ".claude", "projects", "F--app", "s1.jsonl"), claude);

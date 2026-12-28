@@ -66,6 +66,27 @@ it("a clock set back a day neither stops the checks nor blocks a manual one", as
 });
 
 describe("the poller through a day", () => {
+  it("turning a row back on waits for its cancelled check to finish", async () => {
+    let finish!: () => void, active = 0, most = 0, now = T;
+    const p = new Poller({ tools: ["claude"], intervalMin: () => 5, now: () => now, onChange: () => {},
+      read: async () => {
+        most = Math.max(most, ++active);
+        if (now === T) await new Promise<void>((r) => { finish = r; });
+        active--;
+        return { state: rows({}), version: null };
+      } });
+    p.tick();
+    await Promise.resolve();
+    now += MIN;
+    p.setSources([]);
+    p.setSources(["claude"]);
+    await Promise.resolve();
+    finish();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(most).toBe(1);
+    expect(p.snapshot().claude.lastGood?.state.kind).toBe("rows");
+    await p.stop();
+  });
   function make(tools: LimitSourceId[], state: (s: LimitSourceId) => LimitState = () => rows({})) {
     let now = T;
     const calls: LimitSourceId[] = [], saves: boolean[] = [];

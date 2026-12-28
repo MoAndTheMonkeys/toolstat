@@ -6,7 +6,7 @@ const mode = process.env.FAKE_MODE;
 const log = (s) => process.env.FAKE_LOG && fs.appendFileSync(process.env.FAKE_LOG, s + "\n");
 log("ARGS " + JSON.stringify(process.argv.slice(2)));
 if (mode === "cli-empty") process.stdout.write(JSON.stringify({ schemaVersion: 1, allowance: null, reason: "server_sent_no_usage", hint: "the server sent no usage data for this subscription; this can happen before your first use in a new window" }) + "\n");
-else if (mode === "cli-rows") process.stdout.write(JSON.stringify({ schemaVersion: 1, allowance: { tier: "7", asOfMs: 1792400000000, source: "mint", window: { usedPercent: 12, resetsAtMs: 1792418000000 }, weekly: { usedPercent: 40, resetsAtMs: 1792972800000 } } }) + "\n");
+else if (mode === "cli-rows" || mode === "cli-no-newline") process.stdout.write(JSON.stringify({ schemaVersion: 1, allowance: { tier: "7", asOfMs: 1792400000000, source: "mint", window: { usedPercent: 12, resetsAtMs: 1792418000000 }, weekly: { usedPercent: 40, resetsAtMs: 1792972800000 } } }) + (mode === "cli-rows" ? "\n" : ""));
 else if (mode === "cli-odd") process.stdout.write(JSON.stringify({ schemaVersion: 1, allowance: { buckets: [] } }) + "\n");
 else if (mode === "cli-fail") { process.stderr.write("error: could not reach the usage service\n"); process.exitCode = 1; }
 else { process.stderr.write("error: unrecognized subcommand 'usage'\n"); process.exitCode = 2; }

@@ -18,7 +18,9 @@ export class ProjectRepos {
     const added = change && !change.removed.length ? [...new Set([...change.added, ...change.changed].map(([, r]) => r.project))].filter((p): p is string => !!p) : null;
     return (this.queue = this.queue.catch(() => {}).then(async () => {
       const found = await this.lookup(added ?? this.all());
-      this.set(added ? { ...this.repos, ...found } : found);
+      const next = added ? { ...this.repos, ...found } : found;
+      if (added) for (const dir of added) if (!Object.hasOwn(found, dir)) delete next[dir];
+      this.set(next);
     }));
   }
 

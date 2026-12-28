@@ -66,10 +66,10 @@ const table = {
   },
   codex: {
     name: "Codex", short: "Codex", company: "OpenAI", color: "#2F5BD8",
-    models: [[/astra/i, "#2F5BD8"], [/sol/i, "#6FA8FF"], [/luna/i, "#9CC3FF"]], family: /gpt|o\d/i,
+    models: [[/\bastra\b/i, "#2F5BD8"], [/\bsol\b/i, "#6FA8FF"], [/\bluna\b/i, "#9CC3FF"]], family: /gpt|\bo\d/i,
     command: "codex", env: ["OPENAI_API_KEY"],
     homeVar: "CODEX_HOME", home: "~/.codex", history: ["{home}/sessions", "{home}/archived_sessions", "{config}/orca/codex-runtime-home/home/sessions", "{config}/orca/codex-accounts/*/home/sessions"], file: /^rollout-.*\.jsonl$/,
-    signIn: ["auth.json"], bins: ["{local}/Programs/OpenAI/Codex/bin", "{local}/Programs/codex"],
+    signIn: ["auth.json"], bins: ["{local}/Programs/OpenAI/Codex/bin", "{local}/Programs/codex", "{local}/OpenAI/Codex/bin/*"],
     install: "https://learn.chatgpt.com/docs/codex/cli", login: "login", update: "update", limits: { since: "0.163.0" }, hub: "codex",
   },
   muse: {
@@ -110,7 +110,7 @@ const table = {
     install: "https://pi.dev", harness: true, late: true,
   },
   antigravity: {
-    name: "Antigravity", short: "Antigravity", company: "Google", color: "#A1A1AA",
+    name: "Antigravity", short: "Antigravity", company: "Google", color: "#84CC16",
     // T3 Code runs agy with a home of agy's own for each profile, and agy keeps those conversations there.
     command: "agy", home: "~/.gemini/antigravity-cli", history: ["{home}/conversations", "~/.t3/userdata/providers/antigravity/*/antigravity-acp/conversations"], file: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.db$/,
     bins: ["{local}/agy/bin"],

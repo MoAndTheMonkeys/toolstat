@@ -29,17 +29,17 @@ export function kindOf(name: string, head: string): FolderKind | "unknown" | nul
   if (name === "updates.jsonl" && head.includes("_x.ai/session/update")) return "grok";
   if (name === "wire.jsonl" && (head.includes('"usage.record"') || head.includes('"profile.bind"'))) return "kimi";
   if (name === "session.jsonl" && head.includes('"payload_type"') && head.includes("runtime.session")) return "muse";
-  if (/^\{"type":"session",("version":\d+,)?"id":/.test(head)) return "pi";
+  if (/^\uFEFF?\s*\{\s*"type"\s*:\s*"session"\s*,\s*("version"\s*:\s*\d+\s*,\s*)?"id"\s*:/.test(head)) return "pi";
   if (/^rollout-.*\.jsonl$/.test(name) && (head.includes('"session_meta"') || head.includes('"token_count"'))) return "codex";
   // Claude Code marks every session line with these two keys, so a session whose first reply lies past a pasted
   // image still counts; a usage line is the fallback for files that lack them.
   if (head.includes('"isSidechain"') && head.includes('"sessionId"')) return "claude";
-  if (head.includes('"type":"assistant"') && head.includes('"usage"') && head.includes('"requestId"')) return "claude";
+  if (/"type"\s*:\s*"assistant"/.test(head) && head.includes('"usage"') && head.includes('"requestId"')) return "claude";
   return TOKENS.test(head) ? "unknown" : null;
 }
 
-/** Whether a file name is one the tool writes its history under. */
-const sameTool = (kind: FolderKind, name: string): boolean => TOOLS[kind].file.test(name);
+/** Pi can read any JSONL name. Only its own timestamped names can skip recognition in a shared folder. */
+const sameTool = (kind: FolderKind, name: string): boolean => kind === "pi" ? /^\d{4}-\d\d-\d\dT[\d-]+Z_.*\.jsonl$/.test(name) : TOOLS[kind].file.test(name);
 
 const ROOT_NAME = (kind: FolderKind | "unknown"): string[] => (kind === "unknown" ? ["sessions", "projects"] : rootNames(kind));
 

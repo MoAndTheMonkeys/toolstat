@@ -18,6 +18,7 @@ process.stdin.on("data", (d) => {
     log("METHOD " + m.method);
     if (m.id == null) continue;
     if (m.method === "initialize") out({ id: m.id, result: { userAgent: "codex_cli_rs/0.163.0 (Ubuntu)", codexHome: "/x", platformFamily: "unix" } });
+    else if (m.method === "account/read" && mode === "unknown-account") out({ id: m.id, result: { profile: {} } });
     else if (m.method === "account/read") out({ id: m.id, result: mode === "signed-out" ? { account: null, requiresOpenaiAuth: true } : mode === "api-key" ? { account: { type: "apiKey" }, requiresOpenaiAuth: true } : { account: { type: "chatgpt", email: "x@y.z", planType: "pro" }, requiresOpenaiAuth: true } });
     else if (m.method === "account/rateLimits/read") {
       if (mode === "error") out({ id: m.id, error: { code: -32000, message: "upstream unavailable" } });

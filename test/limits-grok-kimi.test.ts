@@ -21,6 +21,17 @@ function withFake(mode: string) {
 const rows = (s: LimitState) => (s.kind === "rows" ? s.windows.map((w) => [w.label, Math.round(w.usedPercent! * 100) / 100, w.resetsAt]) : s.kind);
 
 describe("Kimi Code limits (fake kimi web)", () => {
+  it("does not follow a redirect away from Kimi's usage page", async () => {
+    const f = withFake("redirect");
+    const result = await readKimiLimits(fake("kimi"), f.cwd, 10_000);
+    expect(f.lines("REQ ")).toEqual(["GET /api/v1/oauth/usage auth-ok"]);
+    expect(result.state.kind).toBe("error");
+  });
+  it("reports a missing Kimi command without waiting for the server timeout", async () => {
+    const f = withFake("rows");
+    const r = await readKimiLimits(join(f.cwd, "no-kimi-here"), f.cwd, 1500);
+    expect(r.state).toMatchObject({ kind: "error", detail: expect.stringContaining("ENOENT") });
+  });
   it("reads the two windows over one authorised request to the CLI's own server", async () => {
     const f = withFake("rows");
     const r = await readKimiLimits(fake("kimi"), f.cwd, 10_000);
@@ -71,6 +82,8 @@ describe("Grok limits (fake grok agent stdio)", () => {
     expect(f.lines("METHOD ")).not.toContain("_x.ai/billing");
   });
   it("finds the hub only under [endpoints]", () => {
+    expect(grokRoutedVia("[endpoints] # usage\nmodels_base_url = 'https://proxy.example/v1'")).toBe("proxy.example");
+    expect(grokRoutedVia('[endpoints]\n[other] # unrelated\nmodels_base_url = "http://wrong.example/v1"')).toBeNull();
     expect(grokRoutedVia('[endpoints]\r\nmodels_base_url = "http://127.0.0.1:8317/v1"\r\n')).toBe("127.0.0.1:8317");
     expect(grokRoutedVia('[other]\nmodels_base_url = "http://h/v1"\n')).toBeNull();
     expect(grokRoutedVia('[endpoints]\nmodels_list_url = "http://127.0.0.1:9/models"\n')).toBeNull();
@@ -80,6 +93,11 @@ describe("Grok limits (fake grok agent stdio)", () => {
     const f = withFake("error");
     expect((await readGrokLimits(fake("grok"), f.cwd, "0.5.0", 10_000)).state).toEqual({ kind: "error", detail: "Grok limits unavailable: billing unavailable" });
   });
+  it("a failed Grok sign-in check cannot turn into a successful billing check", async () => {
+    const f = withFake("auth-error");
+    expect((await readGrokLimits(fake("grok"), f.cwd, "0.5.0", 10_000)).state.kind).toBe("error");
+    expect(f.lines("METHOD ")).not.toContain("_x.ai/billing");
+  });
   it("a period without a percentage reads as under 1%, with no percent drawn, not as no limits", () => {
     const s = normalizeGrokBilling({ subscription_tier: "SuperGrok", config: { currentPeriod: { type: "USAGE_PERIOD_TYPE_WEEKLY", start: "2026-10-27T18:00:00.123Z", end: "2026-11-03T18:00:00.123Z" }, onDemandCap: { val: 0 }, onDemandUsed: { val: 0 }, prepaidBalance: { val: 0 }, isUnifiedBillingUser: true } });
     expect(s.kind).toBe("rows");
@@ -87,6 +105,10 @@ describe("Grok limits (fake grok agent stdio)", () => {
     expect(s.windows).toHaveLength(1);
     expect(s.windows[0]).toMatchObject({ id: "grok:period", label: "Weekly", usedPercent: null, resetsAt: Date.parse("2026-11-03T18:00:00.123Z"), windowMins: 10080 });
     expect(s.windows[0].note).toBe("Under 1% so far");
+  });
+  it("an unreadable percentage is not mistaken for under 1% usage", () => {
+    const s = normalizeGrokBilling({ config: { creditUsagePercent: "80%", currentPeriod: { end: "2026-12-01T08:00:00Z" } } });
+    expect(s.kind).toBe("unrecognised");
   });
   it("an on-demand cap adds its own row; a reply without a config is unrecognised", () => {
     expect(rows(normalizeGrokBilling({ config: { creditUsagePercent: 10, currentPeriod: { type: "X" }, onDemandCap: { val: 2000 }, onDemandUsed: { val: 500 } } }))).toEqual([["Usage allowance", 10, null], ["On-demand", 25, null]]);

@@ -1,5 +1,34 @@
 # What's new
 
+## 0.6.2
+
+Turn any tool on or off in Settings, and many faults are fixed.
+
+**Limits**
+
+- Every tool on the Limits page now has its switch in Settings, also one that is signed out or has no reading yet.
+- Limits of an account you signed out of no longer come back, and two folders with the same account show the better reading.
+- In a Limits widget, a long message no longer prints over the rows beside it.
+- Toolstat finds Codex's desktop app on Windows, and tools in folders with unusual names.
+
+**History and figures**
+
+- Replies that were left out are counted: files with a byte order mark, forked Codex chats, and a history with one damaged entry.
+- After this update Toolstat reads your history once more from the start, which can take a few minutes. Nothing is lost.
+- Unticking a folder removes its use for good, and a full disk or a locked database no longer leaves wrong figures.
+- In countries where the clock change skips midnight, the first hour counts on the right day.
+- Projects, models and tools have colours you can tell apart.
+
+**The app**
+
+- History that a tool writes for the first time shows by itself within a minute, without a restart.
+- The first opening shows the page at once, while the history is still being read.
+- Settings and dashboards survive a power cut.
+- A stalled update gives up and says so.
+- A page that fails says so, and the other pages keep working.
+- On Linux with the AppImage, this one update closes Toolstat without opening it again: open it yourself. Later updates open it for you.
+- Every page fits a small window, and the charts work with a keyboard and a screen reader.
+
 ## 0.6.1
 
 Accounts from a CLIProxyAPI hub keep showing after 1 January 2027.

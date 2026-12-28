@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, promises as fsp, readdirSync, rmSync, statSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import { listFiles, type Source } from "../src/main/history/scan";
+import { HistoryDb } from "../src/main/history/db";
+import { listFiles, scan, type Source } from "../src/main/history/scan";
 
 let dirs: string[] = [];
 afterEach(() => { vi.restoreAllMocks(); for (const d of dirs) rmSync(d, { recursive: true, force: true }); dirs = []; });
@@ -31,6 +32,28 @@ it("lists every matching file in the order of a depth-first walk in directory or
   expect(listed.map((f) => f.path)).toHaveLength(25);
   const first = statSync(listed[0].path);
   expect(listed[0]).toMatchObject({ size: first.size, mtimeMs: first.mtimeMs, ino: first.ino });
+});
+
+it("reports a denied folder without its path and keeps the last successful read", async () => {
+  const root = tree(), db = new HistoryDb(), path = join(root, "top.jsonl");
+  writeFileSync(path, '{"type":"assistant","timestamp":"2026-12-26T10:00:00Z","message":{"id":"m","usage":{"input_tokens":3,"output_tokens":1}}}\n');
+  await scan([source(root)], db);
+  vi.spyOn(fsp, "readdir").mockRejectedValueOnce(Object.assign(new Error("private " + root), { code: "EACCES" }));
+  const failed = await scan([source(root)], db);
+  expect(failed.errors).toEqual(["Claude Code folder: permission denied"]);
+  expect(db.files[path].gone).toBeUndefined();
+  expect(db.merged().size).toBe(1);
+  expect((await scan([source(root)], db)).errors).toEqual([]);
+  db.close();
+});
+
+it("reports a database that cannot be checked, and stays quiet for a missing one", async () => {
+  const root = tree(), db = new HistoryDb();
+  const source: Source = { tool: "hermes", dir: root, db: "state.db", match: () => true };
+  vi.spyOn(fsp, "stat").mockRejectedValueOnce(Object.assign(new Error("private " + root), { code: "EPERM" }));
+  expect((await scan([source], db)).errors).toEqual(["Hermes Agent database: permission denied"]);
+  expect((await scan([source], db)).errors).toEqual([]);
+  db.close();
 });
 
 it("keeps several folder reads in flight at once, and no more than a few dozen", async () => {

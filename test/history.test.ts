@@ -1,5 +1,5 @@
 import { execSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync, realpathSync, rmSync, symlinkSync, utimesSync, type BigIntStats } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, type BigIntStats } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -137,6 +137,23 @@ describe("Codex reader", () => {
     expect(recs.every((r) => r.model === "gpt-6-astra" && r.cacheWrite === null)).toBe(true);
   });
 
+  it("keeps valid counts until a usable Codex usage record replaces them", async () => {
+    const root = tmp(), path = join(root, "codex/rollout-counts.jsonl"), db = new HistoryDb();
+    mkdirSync(dirname(path));
+    const count = (last: object) => codexLine("event_msg", { type: "token_count", info: { total_token_usage: cu(100, 0, 10), last_token_usage: last } });
+    writeFileSync(path, count({}) + "\n" + count(cu(100, 0, 10)) + "\n");
+    await scan(sourcesFor(root), db);
+    expect(mergedRecords(db)).toMatchObject([{ input: 100, output: 10 }]);
+    appendFileSync(path, codexLine("token_usage_record", { usage: {} }) + "\n");
+    await scan(sourcesFor(root), db);
+    expect(mergedRecords(db)).toMatchObject([{ input: 100, output: 10 }]);
+    expect(skippedLines(db)).toBe(2);
+    appendFileSync(path, codexLine("token_usage_record", { usage: cu(100, 50, 10) }) + "\n");
+    await scan(sourcesFor(root), db);
+    expect(mergedRecords(db)).toMatchObject([{ input: 50, cacheRead: 50, output: 10 }]);
+    db.close();
+  });
+
   describe("forked sessions", () => {
     const at = (m: number) => `2026-10-18T10:${String(m).padStart(2, "0")}:00.000Z`;
     const tc = (total: number, last: number, m: number, out = 0) => codexLine("event_msg", { type: "token_count", info: { total_token_usage: cu(total, 0, 0), last_token_usage: cu(last - out, 0, out) } }, at(m));
@@ -162,6 +179,23 @@ describe("Codex reader", () => {
         "a/rollout-child.jsonl": fork,
         "b/rollout-child.jsonl": [fork[0], meta("root", 5), ...fork.slice(1)],
       })).toEqual({ responses: 3, tokens: 700 });
+    });
+
+    it("keeps the original day and project when a later fork replays a count", async () => {
+      const root = tmp(), dir = join(root, "codex"), db = new HistoryDb();
+      mkdirSync(dir);
+      const parent = join(dir, "rollout-root.jsonl"), child = join(dir, "rollout-child.jsonl");
+      writeFileSync(child, [meta("child", 5, "root"), tc(100, 100, 5)].join("\n") + "\n");
+      await scan(sourcesFor(root), db);
+      db.change();
+      const yesterday = "2026-10-17T23:55:00Z";
+      writeFileSync(parent, [meta("root", 0), codexLine("turn_context", { model: "original", cwd: "/work/books" }), tc(100, 100, 1).replace(at(1), yesterday)].join("\n") + "\n");
+      utimesSync(parent, 1700000000, 1700000000);
+      await scan(sourcesFor(root), db);
+      const original = { ts: Date.parse(yesterday), model: "original", project: "/work/books" };
+      expect(db.change().changed.map(([, r]) => r)).toMatchObject([original]);
+      expect(mergedRecords((await scan(sourcesFor(root), new HistoryDb())).cache)).toMatchObject([original]);
+      db.close();
     });
 
     it("keep a fork's own turn that reaches the same running total as its parent's", async () => {
@@ -259,6 +293,27 @@ describe("Incremental reads", () => {
 });
 
 describe("Rewritten files", () => {
+  it("rereads a same-size replacement when only the file's change time moved", async ({ skip }) => {
+    const root = tmp(), dir = join(root, "claude"), file = join(dir, "s.jsonl"), db = new HistoryDb();
+    mkdirSync(dir);
+    const write = (input: number) => {
+      writeFileSync(file, claudeAssistant({ id: "r", req: "a", ts: "2026-10-18T09:00:00Z", input, out: 2, cr: 0, cw: 0 }) + "\n");
+      utimesSync(file, 1792000000, 1792000000);
+      return statSync(file);
+    };
+    try {
+      const before = write(1);
+      await scan(sourcesFor(root), db);
+      db.change();
+      await new Promise((done) => setTimeout(done, 20));
+      const after = write(4);
+      if (before.ctimeMs === after.ctimeMs) skip("this filesystem reported no metadata change");
+      expect([after.ino, after.mtimeMs, after.size]).toEqual([before.ino, before.mtimeMs, before.size]);
+      await scan(sourcesFor(root), db);
+      expect(db.change().changed.map(([, r]) => r.input)).toEqual([4]);
+    } finally { db.close(); }
+  });
+
   it("re-reads a file rewritten in place with the same length", async () => {
     const root = tmp();
     mkdirSync(join(root, "claude/p"), { recursive: true });
@@ -507,6 +562,12 @@ describe("Kept usage of deleted files", () => {
 });
 
 describe("Project is the folder the session started in", () => {
+  it("shows a Windows project once with or without the extended path prefix", () => {
+    expect(normalizeProject("\\\\?\\f:\\Code\\books\\")).toBe(normalizeProject("F:/Code/books"));
+    expect(normalizeProject("\\\\?\\UNC\\server\\share\\books")).toBe(normalizeProject("\\\\server\\share\\books"));
+    expect(normalizeProject("/work/Books")).not.toBe(normalizeProject("/work/books"));
+  });
+
   it("files a Claude response made in a subfolder under the session's starting folder, never under a drive or home", async () => {
     const root = tmp();
     mkdirSync(join(root, "claude/-home-u-kites/sess/subagents"), { recursive: true });

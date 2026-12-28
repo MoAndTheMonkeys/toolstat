@@ -9,6 +9,12 @@ files:
   - package.json
 asarUnpack: []
 afterExtract: scripts/release/keep-electron-licences.mjs
+# Toolstat never runs its own program as plain Node, so no other program can either. Set before the Mac app is signed;
+# scripts/release/check-built.mjs reads them back from the built app.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
 extraResources:
   - from: resources/prices-bundled.json
     to: prices-bundled.json
@@ -54,6 +60,13 @@ mac:
   identity: "-"
   # Hardened runtime needs a real Developer ID; with ad-hoc signing it can stop the app from launching.
   hardenedRuntime: false
+  # Electron's own Info.plist asks for these; Toolstat uses none of them, and null leaves the text out.
+  extendInfo:
+    NSAudioCaptureUsageDescription: null
+    NSBluetoothAlwaysUsageDescription: null
+    NSBluetoothPeripheralUsageDescription: null
+    NSCameraUsageDescription: null
+    NSMicrophoneUsageDescription: null
 nsis:
   # The identity Windows knows this app by since it was called Usageboard: with another, an update installs a second copy.
   guid: dd2fcf77-273e-5e2a-a408-779d222ff0fc

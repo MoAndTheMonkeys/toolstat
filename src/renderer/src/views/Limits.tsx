@@ -4,13 +4,13 @@
 import { heartbeat, LIVE_MS, type Beat } from "@shared/dashdata";
 import { readAtText } from "@shared/limit-freshness";
 import { paceWarns } from "@shared/limit-pace";
-import { type Action, chipName, limitHidden, limitLines, nextStep, paceText, readAtOf, resetParts, resetSinceRead, shortLimitLabel, shortToolName } from "@shared/limit-rows";
+import { type Action, chipName, hideWindows, limitHidden, limitLines, nextStep, paceText, readAtOf, readState, resetParts, resetSinceRead, shortLimitLabel, shortToolName } from "@shared/limit-rows";
 import { fmtTokens } from "@shared/query";
 import { commandLine, TOOLS } from "@shared/tool-table";
 import { TOOL_IDS, TOOL_NAMES, type AppSnapshot, type LimitSourceId, type LimitToolId, type UsageRecord } from "@shared/types";
 import { api } from "../app-state";
 import { fmtAgo, fmtDuration, Glyph, TOOL_COLOR } from "../ui";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { Colorer, Namer } from "../dash/charts";
 
 interface RowProps {
@@ -52,14 +52,19 @@ function Row({ who, label, left, color, big, small, title, dim, low, rep, note, 
   );
 }
 
-/** A source's next step: one sentence and its buttons; a widget keeps the sentence alone. */
-function Step({ snap, source, text, actions, refresh }: { snap: AppSnapshot; source: LimitSourceId; text: string; actions: Action[]; refresh?: (s: LimitSourceId) => void }) {
+/** A widget's one line for a source with no reading or a failed check: a few words, and the whole sentence on hover. */
+const Brief = ({ short, full }: { short: string; full: string }) => <span className="lstep brief" title={full}><span>{short}</span></span>;
+
+/** A source's next step: one sentence and its buttons. */
+function Step({ snap, source, text, actions, refresh }: { snap: AppSnapshot; source: LimitSourceId; text: string; actions: Action[]; refresh: (s: LimitSourceId) => void }) {
   const [said, setSaid] = useState<string | null>(null);
+  // An answer to a button belongs to the state it was pressed in: a new state replaces it.
+  useEffect(() => setSaid(null), [text]);
   const act = async (a: Action) => {
-    if (a.do === "retry") return refresh?.(source);
+    if (a.do === "retry") { setSaid(null); return refresh(source); }
     if (a.do === "open") return void window.open(a.url);
     if (a.do === "copy") return navigator.clipboard.writeText(a.text).then(() => setSaid("Copied. Paste it in a terminal, then press Retry."), () => setSaid(`Run ${a.text} in a terminal.`));
-    if (a.do === "hide") return void api.setSettings({ hiddenLimits: [...(snap.settings.hiddenLimits ?? []), `${source}/*`] }).catch(() => setSaid("Couldn't save that on this computer."));
+    if (a.do === "hide") return void api.setSettings({ hiddenLimits: hideWindows(snap.settings.hiddenLimits ?? [], source, [], [], true) }).catch(() => setSaid("Couldn't save that on this computer."));
     const { ok } = await api.signIn(source).catch(() => ({ ok: false }));
     const at = snap.toolAccounts.find((x) => x.source === source), { homeVar, login } = TOOLS[at!.tool];
     setSaid(ok ? "Finish signing in in the window that opened. This row updates by itself." : `Couldn't open a terminal. Run ${commandLine(at!.tool, login!)} in one${at!.source === at!.tool ? "" : `, with ${homeVar} set to ${at!.dir}`}.`);
@@ -67,7 +72,7 @@ function Step({ snap, source, text, actions, refresh }: { snap: AppSnapshot; sou
   return (
     <span className="lstep">
       <span role={said ? "status" : undefined}>{said ?? text}</span>
-      {refresh && actions.map((a) => <button key={a.do} className={`btn ${a.do === "hide" || a.do === "retry" ? "ghost" : ""}`} aria-label={`${a.label}: ${TOOL_NAMES[snap.limits[source].tool]}`} onClick={() => void act(a)}>{a.label}</button>)}
+      {actions.map((a) => <button key={a.do} className={`btn ${a.do === "hide" || a.do === "retry" ? "ghost" : ""}`} aria-label={`${a.label}: ${TOOL_NAMES[snap.limits[source].tool]}`} onClick={() => void act(a)}>{a.label}</button>)}
     </span>
   );
 }
@@ -86,14 +91,15 @@ export function ToolLimits({ snap, id, source, account, now, compact, refresh }:
   const st = snap.limits[source];
   const name = account ? `${TOOL_NAMES[id]} (${account})` : TOOL_NAMES[id];
   const good = st.lastGood, last = st.lastAttempt;
-  const newer = last && good && last.observedAt > good.observedAt ? last.state : null;
-  const failedSinceGood = !!newer && newer.kind !== "rows";
+  // The last check is never older than the last good one; their times can say otherwise after the clock was set back.
+  const newer = last && good && last.state.kind !== "rows" ? last.state : null;
+  const failedSinceGood = !!newer;
   const pending = newer?.kind === "no-limits" && newer.transient ? newer.detail : null;
   // Muse's service answers empty between sessions; a reading with a window still running stays good.
   const between = !!pending && good?.state.kind === "rows" && good.state.windows.some((w) => w.resetsAt != null && w.resetsAt > now);
   // Checks are at most an hour apart, or one interval when that is longer: twice that means they have not been landing.
   const stale = good ? now - good.observedAt > 2 * Math.max(60, snap.settings.limitIntervalMin) * 60e3 : false;
-  const replaced = !!newer && newer.kind !== "error" && newer.kind !== "rows" && !pending;
+  const replaced = !!newer && newer.kind !== "error" && !pending;
   const hidden = snap.settings.hiddenLimits ?? [];
   const windows = good?.state.kind === "rows" && !replaced ? good.state.windows.filter((w) => !limitHidden(hidden, source, w.id)) : [];
   const shown = good && !replaced;
@@ -108,11 +114,12 @@ export function ToolLimits({ snap, id, source, account, now, compact, refresh }:
   const bare = compact && !!account;
   const step = last && last.state.kind !== "rows" ? nextStep(source, last.state) : null;
   if (!windows.length) {
-    const none = shown ? `${TOOL_NAMES[id]} reported no limit windows.` : "Not checked yet.";
+    const none = shown ? `${TOOL_NAMES[id]} reported no limit windows.` : st.nextCheckAt != null && st.nextCheckAt <= now + 60e3 ? "Not checked yet. Toolstat asks within a minute." : "Not checked yet.";
     return (
       <section className="ltool"><div className="lrow stepped">
         <span className="lwho"><Who tool={id} account={account} bare={bare} /></span>
-        <Step snap={snap} source={source} text={st.checking ? "Checking…" : step?.text ?? none} actions={st.checking ? [] : step?.actions ?? [{ do: "retry", label: "Retry" }, { do: "hide", label: "Hide" }]} refresh={compact ? undefined : refresh} />
+        {compact || !refresh ? <Brief short={shown ? "No limits reported" : readState(st)} full={step?.text ?? none} />
+          : <Step snap={snap} source={source} text={st.checking ? "Checking…" : step?.text ?? none} actions={st.checking ? [] : step?.actions ?? [{ do: "retry", label: "Retry" }, { do: "hide", label: "Hide" }]} refresh={refresh} />}
       </div></section>
     );
   }
@@ -122,9 +129,9 @@ export function ToolLimits({ snap, id, source, account, now, compact, refresh }:
         const live = w.resetsAt == null || w.resetsAt > now, readAt = readAtOf(good!), gone = resetSinceRead(w, readAt, now);
         const left = w.usedPercent == null || gone ? null : Math.max(0, 100 - w.usedPercent);
         const r = resetParts(gone ? { ...w, note: undefined } : w, now), pace = live ? paceText(w.pace, now) : "";
-        return <Row key={w.id} who={<Who tool={id} account={account} win={shortLimitLabel(w.label)} warn={i === 0 ? warn : null} checking={i === 0 && spinning} bare={bare} rep={i > 0} />} rep={i > 0} label={`${name} ${w.label}`} left={left} color={TOOL_COLOR[id]} big={r.big} small={r.small} title={[r.full, pace, age].filter(Boolean).join(" · ")} dim={!!warn} note={warn} low={left != null && (left <= 20 || (live && paceWarns(w, readAt)))} amount={gone ? "Reset: waiting for a new reading" : w.note} why={gone ? undefined : w.why} check={i === 0 ? check : spacer} />;
+        return <Row key={w.id} who={<Who tool={id} account={account} win={shortLimitLabel(w.label, windows.map((x) => x.label))} warn={i === 0 ? warn : null} checking={i === 0 && spinning} bare={bare} rep={i > 0} />} rep={i > 0} label={`${name} ${w.label}`} left={left} color={TOOL_COLOR[id]} big={r.big} small={r.small} title={[r.full, pace, age].filter(Boolean).join(" · ")} dim={!!warn} note={warn} low={left != null && (left <= 20 || (live && paceWarns(w, readAt)))} amount={gone ? "Reset: waiting for a new reading" : w.note} why={gone ? undefined : w.why} check={i === 0 ? check : spacer} />;
       })}
-      {warn && !st.checking && <div className="lrow stepped"><Step snap={snap} source={source} text={failedSinceGood && step && !pending ? `${step.text}${kept}` : warn} actions={(step?.actions ?? []).filter((a) => a.do !== "hide" && a.do !== "retry")} refresh={compact ? undefined : refresh} /></div>}
+      {warn && !st.checking && refresh && !compact && <div className="lrow stepped"><Step snap={snap} source={source} text={failedSinceGood && step && !pending ? `${step.text}${kept}` : warn} actions={(step?.actions ?? []).filter((a) => a.do !== "hide" && a.do !== "retry")} refresh={refresh} /></div>}
     </section>
   );
 }
@@ -187,7 +194,7 @@ export function LimitsView({ snap, now, refresh, name, color }: { snap: AppSnaps
         <header className="lhead"><h3>Heartbeat</h3><span className="faint lstatus">Live means a response in the last {LIVE_MS / 60e3} minutes{lastRead ? ` · history read ${fmtAgo(now - lastRead)}` : ""}</span></header>
         <Heartbeat records={snap.records} now={now} name={name} color={color} />
       </section>
-      <p className="faint tiny">{Number.isFinite(next) ? `Next limit check ${next <= now ? "now" : `in ${fmtDuration(next - now)}`}. ` : ""}{Number.isFinite(oldest) ? `The oldest reading here is from ${fmtAgo(now - oldest)}. ` : ""}Limits are checked every {snap.settings.limitIntervalMin} min while you use this window, less often in the background. Rows you hide come back in Settings, Limits.</p>
+      <p className="faint tiny">{Number.isFinite(next) ? `Next limit check ${next <= now ? "now" : `in ${fmtDuration(next - now)}`}. ` : ""}{Number.isFinite(oldest) ? `The oldest reading here is from ${fmtAgo(now - oldest)}. ` : ""}Limits are checked every {snap.settings.limitIntervalMin} min while you use this window, less often in the background. To bring back a row you hid, open Settings, Limits.</p>
     </div>
   );
 }

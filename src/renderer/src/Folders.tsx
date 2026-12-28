@@ -1,6 +1,7 @@
 // The folders Toolstat may read, chosen on the first screen and changed later in Settings. Nothing is read and no tool
 // is started before Start.
 import { useEffect, useRef, useState } from "react";
+import { fmtCount, fmtDayShort } from "@shared/query";
 import { hasLimits, TOOLS } from "@shared/tool-table";
 import { TOOL_IDS, TOOL_NAMES, type AppSnapshot, type DataFolder, type DiscoverReply, folderKey, type FoundFolder, type FolderCandidate, type FolderKind, type Settings, type ToolId, withKnownFolders } from "@shared/types";
 import { api } from "./app-state";
@@ -17,8 +18,15 @@ export function folderResult(f: DataFolder, counts: Record<string, number> | und
   if (!f.enabled || !counts) return null;
   if (scanning) return "reading…";
   const n = counts[folderKey(f)];
-  return n == null ? null : n === 0 ? "no responses found" : `${n.toLocaleString()} response${n === 1 ? "" : "s"}`;
+  return n == null ? null : n === 0 ? "no responses found" : `${fmtCount(n)} response${n === 1 ? "" : "s"}`;
 }
+
+/** Unsaved changes to the folders, with the list `on` which they were made. */
+export interface FolderEdit { on: DataFolder[]; folders: DataFolder[] }
+
+/** The folders to show and save: a folder Toolstat added since the change was made joins it, so saving can't drop it. */
+export const editedFolders = (edit: FolderEdit | null, now: DataFolder[]): DataFolder[] =>
+  edit ? [...edit.folders, ...now.filter((f) => ![...edit.on, ...edit.folders].some((x) => folderKey(x) === folderKey(f)))] : now;
 
 /** Search a folder or drive for history, and add what is found to the folders. */
 function FolderSearch({ folders, setFolders, label }: { folders: DataFolder[]; setFolders: (f: DataFolder[]) => void; label: string }) {
@@ -53,13 +61,13 @@ function FolderSearch({ folders, setFolders, label }: { folders: DataFolder[]; s
     <>
       <div className="fadd">
         <button className="btn" disabled={!!busy} onClick={() => void search()}>{label}</button>
-        {busy ? <><span className="faint">Searching… {busy.folders.toLocaleString()} folders looked at, {busy.found} with history</span><button className="btn ghost" onClick={() => api.cancelDiscover()}>Stop</button></> : msg && <span className="faint">{msg}</span>}
+        {busy ? <><span className="faint">Searching… {fmtCount(busy.folders)} folders looked at, {busy.found} with history</span><button className="btn ghost" onClick={() => api.cancelDiscover()}>Stop</button></> : msg && <span className="faint">{msg}</span>}
       </div>
       {result && (
         <div className="fscan" role="region" aria-label="Search results">
           <div className="fscanhead">
             <b>{result.found.length ? `Found ${near.length || result.found.length} history folder${(near.length || result.found.length) === 1 ? "" : "s"} in ${result.root}` : `No history found in ${result.root}`}</b>
-            {!result.complete && <span className="faint">Stopped after {result.folders.toLocaleString()} folders. Search a smaller folder to look at the rest.</span>}
+            {!result.complete && <span className="faint">Stopped after {fmtCount(result.folders)} folders. Search a smaller folder to look at the rest.</span>}
             <button className="ib" aria-label="Close the search results" onClick={() => setResult(null)}>×</button>
           </div>
           {[...near, ...(showDeep ? deep : [])].map((f) => (
@@ -69,7 +77,7 @@ function FolderSearch({ folders, setFolders, label }: { folders: DataFolder[]; s
                 <span>
                   <b>{f.kind ? `${TOOL_NAMES[f.kind]} · ${TOOLS[f.kind].company}` : "Not recognised"}</b>
                   <code>{f.path}</code>
-                  <small className="faint">{f.files.toLocaleString()} file{f.files === 1 ? "" : "s"} · newest {new Date(f.newest).toLocaleDateString()}{f.kind ? "" : " · token records from a tool Toolstat can't read yet"}</small>
+                  <small className="faint">{fmtCount(f.files)} file{f.files === 1 ? "" : "s"} · newest {fmtDayShort(f.newest)}, {new Date(f.newest).getFullYear()}{f.kind ? "" : " · token records from a tool Toolstat can't read yet"}</small>
                 </span>
               </span>
               <span />
@@ -128,6 +136,7 @@ export function Onboarding({ snap, done }: { snap: AppSnapshot; done: (patch: Pa
   const [icons, setIcons] = useState(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [looked, setLooked] = useState<"looking" | "nothing" | null>(null);
   const folders = [...offered.folders, ...added].map((f) => ({ ...f, enabled: !off.has(f.kind) }));
   const found = TOOL_IDS.filter((t) => snap.tools[t]?.found || folders.some((f) => f.kind === t));
   const on = found.filter((t) => !off.has(t));
@@ -137,6 +146,7 @@ export function Onboarding({ snap, done }: { snap: AppSnapshot; done: (patch: Pa
     try { await done({ ...firstChoice(folders, offered.seen, off), projectIcons: icons, lastPage: "limits" }); }
     catch { setErr("Couldn't save your choice on this computer. Try again."); setBusy(false); }
   };
+  const lookAgain = () => { setLooked("looking"); void api.rescan().then(() => setLooked("nothing"), () => { setLooked(null); setErr("Couldn't look for tools. Try again."); }); };
   const add = (f: DataFolder[]) => {
     setAdded(f.filter((x) => !offered.folders.some((o) => folderKey(o) === folderKey(x))));
     setOff(new Set([...off].filter((t) => !f.some((x) => x.kind === t && x.enabled))));
@@ -168,7 +178,8 @@ export function Onboarding({ snap, done }: { snap: AppSnapshot; done: (patch: Pa
       </details> : <div className="folders">{search}</div>}
       <div className="obact">
         {err && <span className="bad" role="alert">{err}</span>}
-        {!found.length && <button className="btn" onClick={() => void api.rescan()}>Check again</button>}
+        {!found.length && looked === "nothing" && <span className="faint" role="status">Still none found on this computer.</span>}
+        {!found.length && <button className="btn" disabled={looked === "looking"} onClick={lookAgain}>{looked === "looking" ? "Checking…" : "Check again"}</button>}
         <button className={`btn big ${found.length ? "primary" : "ghost"}`} disabled={busy} onClick={() => void start()}>{found.length ? "Start" : "Open Toolstat anyway"}</button>
       </div>
     </main>

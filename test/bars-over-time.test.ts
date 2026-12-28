@@ -4,12 +4,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { period } from "../src/shared/query";
 import type { DashRange } from "../src/shared/types";
 
-// No layout under Node: a chart's measured box starts at a drawable size so its SVG renders.
-vi.mock("react", async (real) => {
-  const React = await real<typeof import("react")>();
-  const useState = ((init: unknown) => React.useState(init && typeof init === "object" && "w" in init && "h" in init && (init as { w: number }).w === 0 ? { w: 444, h: 226 } : init)) as typeof React.useState;
-  return { ...React, default: { ...React, useState }, useState };
-});
+vi.mock("react", async (real) => (await import("./sized")).sized(await real()));
 (globalThis as any).window = { toolstat: {} };
 const { joinHours, TimeChart } = await import("../src/renderer/src/dash/charts");
 
@@ -58,6 +53,15 @@ describe("bars over time", () => {
     const own = html.split('<div class="chart">').slice(1).map((c) => [/<pattern id="([^"]+)"/.exec(c)![1], ...new Set([...c.matchAll(/fill="url\(#([^)]+)\)"/g)].map((m) => m[1]))]);
     expect(own.map((ids) => new Set(ids).size)).toEqual([1, 1]);
     expect(own[0][0]).not.toBe(own[1][0]);
+  });
+
+  it("names each day once under an hourly week, also a day whose clock skips midnight or has it twice", () => {
+    for (const [zone, now, days] of [["Africa/Cairo", "2026-04-26T15:00:00Z", ["Apr 20", "Apr 22", "Apr 24", "Apr 26"]], ["America/Havana", "2026-11-01T20:00:00Z", ["Oct 26", "Oct 28", "Oct 30", "Nov 1"]]] as const) {
+      process.env.TZ = zone;
+      const P = period("week", "hour", Date.parse(now)), html = draw({ P, range: "week" as never, keys: ["aa0000"], vals: [P.buckets.map(() => 1)] });
+      expect([...html.matchAll(/>([A-Z][a-z]{2} \d+)</g)].map((m) => m[1]), zone).toEqual(days);
+    }
+    process.env.TZ = "UTC";
   });
 
   it("joins hours into steps of the local day when a bar would be too thin, and keeps every token", () => {

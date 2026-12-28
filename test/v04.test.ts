@@ -100,4 +100,26 @@ describe("project icon tiles", () => {
     expect(initials("paper-boat")).toBe("PB");
     expect(initials("repo › feature-x")).toBe("FX");
   });
+  it("keeps an emoji whole, where half of one shows as a broken character", () => {
+    expect(initials("🚀 launch")).toBe("🚀");
+    expect(initials("🎬reel")).toBe("🎬");
+  });
+  it("uses one wide letter: two do not fit the tile and break into halves", () => {
+    expect(initials("人工智能助手")).toBe("人");
+    expect(initials("プロジェクト 一")).toBe("プ");
+    expect(initials("مشروع التقارير")).toBe("ما");
+  });
+});
+
+describe("a month in which the clock skips midnight", () => {
+  it("burn counts the first hour of the month on the day of the change", () => {
+    const zone = process.env.TZ;
+    process.env.TZ = "America/Santiago";
+    try {
+      const now = new Date(2026, 8, 6, 15).getTime(), first: UsageRecord = { ...rec(0, "a", 70e6, 0), ts: new Date(2026, 8, 1, 0, 30).getTime() };
+      expect(burn([first], { tools: [], models: [], projects: [] }, now, price).daily[0]).toBeCloseTo(70);
+    } finally {
+      process.env.TZ = zone;
+    }
+  });
 });

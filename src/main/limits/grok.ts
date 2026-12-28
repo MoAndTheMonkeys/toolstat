@@ -19,9 +19,9 @@ export const PERCENT_PENDING = "Under 1% so far";
 export function grokRoutedVia(toml: string): string | null {
   let section = "";
   for (const line of toml.split(/\r?\n/)) {
-    const head = line.match(/^\s*\[([^\]]+)\]\s*$/);
+    const head = line.match(/^\s*\[([^\]]+)\]\s*(?:#.*)?$/);
     if (head) { section = head[1].trim(); continue; }
-    const url = section === "endpoints" ? line.match(/^\s*models_base_url\s*=\s*"([^"]+)"/)?.[1] : undefined;
+    const url = section === "endpoints" ? line.match(/^\s*models_base_url\s*=\s*(["'])(.+?)\1/)?.[2] : undefined;
     if (url) { try { return new URL(url).host; } catch { return null; } }
   }
   return null;
@@ -43,6 +43,7 @@ export function normalizeGrokBilling(r: unknown): LimitState {
   const mins = Number.isFinite(start) && Number.isFinite(end) && end > start ? Math.round((end - start) / 60e3) : null;
   const period = { id: "grok:period", label: PERIOD[c.currentPeriod?.type] ?? "Usage allowance", resetsAt: Number.isFinite(end) ? end : null, windowMins: mins };
   if (fin(c.creditUsagePercent)) windows.push({ ...period, usedPercent: Math.max(0, Math.min(100, c.creditUsagePercent)) });
+  else if (c.creditUsagePercent !== undefined) return { kind: "unrecognised", detail: "Grok reported its usage percentage in an unexpected format." };
   else if (period.resetsAt != null) windows.push({ ...period, usedPercent: null, note: PERCENT_PENDING });
   const cap = c.onDemandCap?.val, used = c.onDemandUsed?.val;
   if (fin(cap) && cap > 0 && fin(used)) windows.push({ id: "grok:on-demand", label: "On-demand", usedPercent: Math.max(0, Math.min(100, (100 * used) / cap)), resetsAt: null, windowMins: null });
@@ -66,6 +67,7 @@ export async function readGrokLimits(toolPath: string, cwd: string, appVersion: 
     if (init.error) return { state: { kind: "error", detail: `Grok would not start: ${init.error.message ?? "error"}` }, version };
     version = typeof init.result?._meta?.agentVersion === "string" ? init.result._meta.agentVersion.match(/\d+\.\d+\.\d+/)?.[0] ?? null : null;
     const auth = await call("_x.ai/auth/check_subscription", {});
+    if (auth.error) return { state: { kind: "error", detail: "Grok couldn't check your subscription." }, version };
     if (auth.result?.authenticated === false) {
       const via = routedVia(join(home ?? defaultHome("grok"), "config.toml"));
       return { state: via ? { kind: "no-limits", detail: `Grok here runs through ${via}, with no sign-in of its own, so there are no limits to read on this computer.` } : { kind: "signed-out", detail: "Grok has no sign-in on this computer." }, version };

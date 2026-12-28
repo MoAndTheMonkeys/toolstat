@@ -41,6 +41,10 @@ describe("Antigravity limits through the agy CLI (fake agy)", () => {
     expect(viaAgy).toEqual(viaHub);
     expect(viaAgy.kind).toBe("rows");
   });
+  it("treats the start of 1970 as no reset for a hub bucket too", () => {
+    const state = normalizeHubAntigravity({ groups: [{ buckets: [{ bucketId: "trial", remainingFraction: 1, resetTime: "1970-01-01T00:00:00Z" }] }] });
+    expect(state).toMatchObject({ kind: "rows", windows: [{ usedPercent: 0, resetsAt: null }] });
+  });
 
   it("reads the reply whole, however it is framed: the answer counts once agy has ended", async () => {
     const f = withFake("no-newline");

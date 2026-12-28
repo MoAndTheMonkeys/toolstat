@@ -1,6 +1,6 @@
 // Chart layout: flow labels never overlap, the first date is not cut, and no column leaves a hole.
 import { describe, expect, it } from "vitest";
-import { edgeAnchor, spread } from "../src/renderer/src/dash/labels";
+import { edgeAnchor, spread, tipPlace } from "../src/renderer/src/dash/labels";
 import { fillDown } from "../src/renderer/src/dash/layout";
 
 describe("chart labels", () => {
@@ -12,6 +12,17 @@ describe("chart labels", () => {
   });
   it("anchors edge ticks inward", () => {
     expect([edgeAnchor(6, 600), edgeAnchor(300, 600), edgeAnchor(594, 600)]).toEqual(["start", "middle", "end"]);
+  });
+});
+
+describe("the hover box", () => {
+  it("stays in the window wherever the pointer is, with nine lines and at its widest", () => {
+    const [W, H, w, h] = [1280, 720, 280, 230];
+    for (let x = 0; x <= W; x += 20) for (let y = 0; y <= H; y += 20) {
+      const at = tipPlace(x, y, W, H), left = "left" in at ? at.left! : W - at.right! - w, top = "top" in at ? at.top! : H - at.bottom! - h;
+      expect(left >= 0 && left + w <= W && top >= 0 && top + h <= H, `${x},${y}`).toBe(true);
+      expect(x >= left && x <= left + w && y >= top && y <= top + h, `under the pointer at ${x},${y}`).toBe(false);
+    }
   });
 });
 

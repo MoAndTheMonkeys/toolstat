@@ -1,19 +1,12 @@
 // The CLIProxyAPI hub on Settings, Accounts. Its management key is typed here once and sent to the main process;
 // it is never shown again or kept in the window.
 import { useState } from "react";
-import { TOOL_NAMES, type AppSnapshot, type SaveHubResult, type ToolLimitStatus } from "@shared/types";
+import { TOOL_NAMES, type AppSnapshot, type SaveHubResult } from "@shared/types";
+import { readState } from "@shared/limit-rows";
 import { api } from "./app-state";
 import { fmtAgo } from "./ui";
 
-const hubReadState = (st: ToolLimitStatus | undefined): string => {
-  const last = st?.lastAttempt;
-  if (st?.checking) return "Checking…";
-  if (!last) return "Not checked yet";
-  if (last.state.kind === "signed-out") return "Signed out on the hub";
-  return last.state.kind === "rows" ? "Read" : last.state.kind === "error" ? "Couldn't read" : "No limit reading";
-};
-
-/** The CLIProxyAPI hub on Settings, Limits: its address and key are checked first and saved only when it lists its accounts. */
+/** The CLIProxyAPI hub on Settings, Accounts: its address and key are checked first and saved only when it lists its accounts. */
 export function HubSettings({ snap, toast }: { snap: Pick<AppSnapshot, "hub" | "limits">; toast: (m: string) => void }) {
   const hub = snap.hub;
   const connected = !!hub.url && !!hub.keyLast4;
@@ -40,16 +33,16 @@ export function HubSettings({ snap, toast }: { snap: Pick<AppSnapshot, "hub" | "
         <div className="t">CLIProxyAPI hub {connected ? <span className="badge live">Connected</span> : <span className="badge">Not connected</span>}</div>
         <div className="d">{connected
           ? <>Connected to <code>{hub.url}</code> · key …{hub.keyLast4} · {hub.accounts.length} account{hub.accounts.length === 1 ? "" : "s"}{hub.checkedAt ? ` · listed ${fmtAgo(Date.now() - hub.checkedAt)}` : ""}.</>
-          : "Reads the limits of each account your hub lists. Enter its address and management key; nothing is saved unless the hub lists its accounts with that key."}</div>
-        <div className="d">Meta accounts are read from Muse itself.</div>
-        {connected && hub.accounts.map((a) => <div key={a.source} className="d">{TOOL_NAMES[a.tool]}{a.name && ` · ${a.name}`}: {hubReadState(snap.limits[a.source])}</div>)}
+          : "CLIProxyAPI is a program some people run to share several AI accounts. If you run one, Toolstat can show the limits of each account on it. Enter its address and management key; they are saved only when the hub answers with its accounts."}</div>
+        {connected && <div className="d">Meta accounts are not read from the hub: Muse Code on this computer reports those limits.</div>}
+        {connected && hub.accounts.map((a) => <div key={a.source} className="d">{TOOL_NAMES[a.tool]}{a.name && ` · ${a.name}`}: {readState(snap.limits[a.source])}</div>)}
         {hub.error && <div className="d" role="alert" style={{ color: "var(--bad)" }}>{hub.error}</div>}
         {open && (
           <div className="keyform">
             <input className="s" type="url" autoComplete="off" spellCheck={false} aria-label="Hub address" placeholder="https://your-hub:8317" value={url} onChange={(e) => setUrl(e.target.value)} />
             <input className="s" type="password" autoComplete="off" spellCheck={false} aria-label="Hub management key" placeholder="Management key" value={key} onChange={(e) => setKey(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && url.trim() && key.trim() && !busy) void save(); if (e.key === "Escape") cancel(); }} />
             <button className="btn primary" disabled={!url.trim() || !key.trim() || busy} onClick={() => void save()}>{busy ? "Checking…" : "Check and connect"}</button>
-            <button className="btn ghost" onClick={cancel}>Cancel</button>
+            {(connected || busy || url || key) && <button className="btn ghost" onClick={() => { cancel(); setUrl(""); }}>Cancel</button>}
           </div>
         )}
         {msg && <div className="d" role="alert" style={{ color: "var(--bad)" }}>{msg}</div>}

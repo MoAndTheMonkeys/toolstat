@@ -12,11 +12,12 @@ const NOW = Date.parse("2026-10-20T12:00:00Z");
 const P1: ModelPrice = { input: 1e-6, output: 2e-6, cacheRead: 1e-7, cacheWrite: 1e-6, cacheWrite1h: 2e-6 };
 const rec = (daysAgo: number, model = "a"): UsageRecord => ({ ts: NOW - daysAgo * 864e5, tool: "claude", model, project: "/p", input: 1000, cacheRead: 0, cacheWrite: 0, cacheWrite1h: 0, output: 100 });
 const CLAUDE: DataFolder = { path: "/h/.claude/projects", kind: "claude", enabled: true };
-const MESSAGE = "No history read yet. Add a folder in Settings.";
+const MESSAGE = "No usage yet. Use a coding tool and it shows here by itself. Is its history elsewhere? Add that folder in Settings, Data.";
+const UNTICKED = "Every history folder is unticked. Tick one in Settings, Data.";
 
 function html(kind: Parameters<typeof newElement>[0], folders: DataFolder[] | null, records: UsageRecord[], extra: Parameters<typeof newElement>[2] = {}, view: { focus?: boolean; fetchedAt?: string } = {}) {
   const e = newElement(kind, "7d", extra);
-  const snap = { history: { complete: true, earliest: { claude: null, codex: null, muse: null } }, settings: { folders }, hub: { accounts: [] }, prices: { fetchedAt: view.fetchedAt ?? "2026-10-27", source: "bundled", lastError: null, models: {} } };
+  const snap = { history: { complete: true, earliest: { claude: null, codex: null, muse: null } }, settings: { folders }, hub: { accounts: [] }, toolAccounts: [], limits: {}, tools: {}, prices: { fetchedAt: view.fetchedAt ?? "2026-10-27", source: "bundled", lastError: null, models: {} } };
   const p = { d: defaultDashboard(), snap, records, now: NOW, price: (m: string) => (m === "muse-x" ? null : P1), name: (_g: string, k: string) => k, color: () => "#888", focus: view.focus ?? false };
   const noop = () => {};
   return renderToStaticMarkup(createElement(Widget, { e, p: p as any, pick: noop, first: true, last: true, onChange: noop, onMove: noop, onRemove: noop }));
@@ -33,6 +34,10 @@ describe("cost by token type", () => {
   });
 });
 
+it("one response without a price is one response", () => {
+  expect(html("number", [CLAUDE], [rec(1), rec(1, "muse-x")], { measure: "cost" })).toContain("1 unpriced response not included");
+});
+
 describe("price date", () => {
   it("names the price list's date on every widget that shows cost, and on no other", () => {
     for (const [kind, extra] of [["kpis", {}], ["burn", {}], ["table", {}], ["number", { measure: "cost" }], ["bars", { measure: "cost" }], ["costmix", {}]] as const) expect(html(kind, [], [], extra), kind).toContain("27 Oct 2026 prices.");
@@ -45,9 +50,9 @@ describe("price date", () => {
 
 describe("no history read", () => {
   it.each(TOTALS)("%s says no history is read when no folder is, never 0 or $0.00", (kind, extra) => {
-    for (const folders of [null, [], [{ ...CLAUDE, enabled: false }]]) {
-      const out = html(kind, folders, [], extra);
-      expect(out, `folders ${JSON.stringify(folders)}`).toContain(MESSAGE);
+    for (const [folders, says] of [[null, MESSAGE], [[], MESSAGE], [[{ ...CLAUDE, enabled: false }], UNTICKED]] as const) {
+      const out = html(kind, folders as DataFolder[] | null, [], extra);
+      expect(out, `folders ${JSON.stringify(folders)}`).toContain(says);
       expect(out).not.toContain("$0.00");
     }
   });
@@ -58,6 +63,11 @@ describe("no history read", () => {
       expect(out, kind).toContain(MESSAGE);
       expect(out, kind).not.toContain("No recorded usage");
     }
+  });
+
+  it("Limits says in plain words that no tool with plan limits is on this computer", () => {
+    expect(html("limits", [], [])).toContain(">No tool with plan limits is on this computer yet. The Limits page has the install links.<");
+    expect(html("limits", [], [], { tool: "codex" })).toContain(">Codex is not on this computer yet. The Limits page has the install links.<");
   });
 
   it("a read folder with records outside the range shows measured zeros", () => {

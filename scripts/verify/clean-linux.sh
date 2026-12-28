@@ -4,7 +4,7 @@
 set -euo pipefail
 DEB=$(realpath "$1"); NAME=toolstat-clean-$$
 trap 'docker rm -f "$NAME" >/dev/null 2>&1' EXIT
-docker run -d --name "$NAME" --shm-size=1g -v "$DEB:/app.deb:ro" debian:trixie-slim sleep 900 >/dev/null
+docker run -d --name "$NAME" --shm-size=1g -v "$DEB:/app.deb:ro" -v "$(realpath "$(command -v node)"):/usr/local/bin/node:ro" debian:trixie-slim sleep 900 >/dev/null
 docker exec -i "$NAME" bash -e <<'ROOT'
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq >/dev/null
@@ -39,5 +39,5 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 })();
 JS
 xvfb-run -a /opt/Toolstat/toolstat --no-sandbox --remote-debugging-port=9333 >/tmp/app.log 2>&1 &
-ELECTRON_RUN_AS_NODE=1 /opt/Toolstat/toolstat /tmp/drive.js || { tail -3 /tmp/app.log; exit 1; }
+node /tmp/drive.js || { tail -3 /tmp/app.log; exit 1; }
 USER

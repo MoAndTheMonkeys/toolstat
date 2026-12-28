@@ -5,10 +5,10 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } fro
 import { createPortal } from "react-dom";
 import type { DuelAvg, ElementMeasure, GroupDim, HeatCells } from "@shared/dashboards";
 import { duelView, foldParts, type Burn, type CostMix, type Duel, type DuelMark, type Flow, type FlowNode, type HeatSet, type Part, type TableRow, type Totals } from "@shared/dashdata";
-import { fmtClock, fmtDayShort, fmtTokens, fmtUSD, OTHER, UNATTRIBUTED, type Period } from "@shared/query";
+import { fmtClock, fmtCount, fmtDayShort, fmtTokens, fmtUSD, OTHER, UNATTRIBUTED, type Period } from "@shared/query";
 import type { DashRange } from "@shared/types";
 import { ProjectIcon } from "../icons";
-import { edgeAnchor, gapLine, niceTicks, sparkBars, spread } from "./labels";
+import { clip, clipAll, edgeAnchor, gapLine, isolate, niceTicks, sparkBars, spread, textPx, tipPlace } from "./labels";
 import { cellText, costComparable, noteText, responses, unpricedOnly } from "./unpriced";
 
 export type Namer = (g: GroupDim, key: string) => string;
@@ -19,8 +19,10 @@ export interface Look { g: GroupDim; name: Namer; color: Colorer; pick: Pick; hi
 
 export const fmtMeasure = (m: ElementMeasure, v: number) => (m === "cost" ? fmtUSD(v) : fmtTokens(v));
 const pct = (v: number) => `${Math.round(v * 100)}%`;
-/** A share small enough to round to 0% still shows: 0.4%, 2.6%, 13%. */
-const ratio = (v: number) => (v > 0 && v < 0.1 ? `${(v * 100).toFixed(1)}%` : pct(v));
+/** A share to a tenth, never rounded away to nothing or up to everything: <0.1%, 2.6%, >99.9%. */
+const tenths = (v: number) => (v > 0 && v < 0.0005 ? "<0.1%" : v > 0.9995 && v < 1 ? ">99.9%" : `${(v * 100).toFixed(1)}%`);
+/** The same, whole where a tenth says no more: 0.4%, 2.6%, 13%, 99.7%. */
+const ratio = (v: number) => ((v > 0 && v < 0.1) || (v >= 0.995 && v < 1) ? tenths(v) : pct(v));
 const real = (k: string) => k !== OTHER && k !== UNATTRIBUTED;
 
 const UNPRICED_HATCH = "repeating-linear-gradient(135deg, var(--muted) 0 1.5px, transparent 1.5px 4px)";
@@ -53,15 +55,12 @@ function useTip() {
   const [tip, setTip] = useState<Tip | null>(null);
   const show = (e: React.PointerEvent, body: ReactNode) => setTip({ x: e.clientX, y: e.clientY, body });
   // On the page itself: inside a scaled-down dashboard a fixed tooltip would be scaled and moved too.
-  const node = tip && createPortal(<div className="ctip" role="tooltip" style={{ left: Math.min(tip.x + 14, window.innerWidth - 270), top: Math.min(tip.y + 14, window.innerHeight - 160) }}>{tip.body}</div>, document.body);
+  const node = tip && createPortal(<div className="ctip" role="tooltip" style={tipPlace(tip.x, tip.y, window.innerWidth, window.innerHeight)}>{tip.body}</div>, document.body);
   return { show, hide: () => setTip(null), node };
 }
 
-/** An axis label without needless cents: $25.00 is $25. */
-const fmtAxis = (t: string) => t.replace(/\.00$/, "");
-
-/** Text cut to fit `px` at about 6.6 px a character (12.5 px UI font), with an ellipsis. */
-const clip = (t: string, px: number) => { const n = Math.max(4, Math.floor(px / 6.6)); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
+/** An axis label: whole dollars without cents, and smaller steps in full, so no two lines read the same: $25, $2.50, $0.005. */
+const fmtAxis = (v: number, fmt: (v: number) => string) => { const t = fmt(v); return t.includes("$") ? `$${v.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 6 })}` : t; };
 
 const hourly = (range: DashRange) => range === "24h" || range === "7d" || range === "today" || range === "week";
 const bucketText = (P: Period, i: number, range: DashRange) => `${fmtDayShort(P.buckets[i].t)}${hourly(range) ? ` ${fmtClock(P.buckets[i].t)}` : ""}`;
@@ -72,7 +71,7 @@ function xTicks(P: Period, range: DashRange, n: number): { i: number; label: str
   if (!len) return out;
   const oneDay = range === "24h" || range === "today";
   if (hourly(range) && !oneDay) {
-    P.buckets.forEach((b, i) => { if (new Date(b.t).getHours() === 0) out.push({ i, label: fmtDayShort(b.t) }); });
+    P.buckets.forEach((b, i) => { const label = fmtDayShort(b.t); if (out.at(-1)?.label !== label) out.push({ i, label }); });
     if (out.length <= n) return out;
     const step = Math.ceil(out.length / n);
     return out.filter((_, j) => j % step === 0);
@@ -81,6 +80,10 @@ function xTicks(P: Period, range: DashRange, n: number): { i: number; label: str
   for (let i = 0; i < len; i += step) out.push({ i, label: oneDay ? fmtClock(P.buckets[i].t) : fmtDayShort(P.buckets[i].t) });
   return out;
 }
+/** An SVG label that acts like a button, for a mouse and for a keyboard; plain text when there is nothing to do. */
+const press = (label: string, act?: () => void) => act && { role: "button", tabIndex: 0, "aria-label": label, onClick: act, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(); } } };
+/** A chart's spoken name with its figures, which a screen reader cannot get by pointing. */
+const spoken = (what: string, figures: string[]) => `${what}. ${figures.join(", ")}.`;
 const hourName = (h: number) => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
 
 function Legend({ keys, look, hidden, toggle, unpriced }: { keys: string[]; look: Look; hidden?: Set<string>; toggle?: (k: string) => void; unpriced?: Set<string> }) {
@@ -169,14 +172,16 @@ export function TimeChart({ data, share, fmt, look, aria }: { data: TimeData; sh
     });
   };
   const read = ups.reduce((a, v) => a + v, 0), written = downs.reduce((a, v) => a + v, 0);
+  const sumOf = (row?: (number | null)[]) => (row ?? []).reduce<number>((a, v) => a + (v ?? 0), 0);
+  const figures = vis.map(({ k, i }) => { const v = sumOf(D.vals[i]), left = sumOf(D.unpriced?.[i]); return `${name(g, k)} ${D.down ? `${fmt(v)} read and ${fmt(sumOf(D.down[i]))} written` : share && v ? ratio(v / read) : cellText(whole.has(k) ? null : v, left, fmt)}`; });
   return (
     <div className="chart">
       <div className="plot" ref={ref}>
         {w > 0 && H > 0 && n > 0 && (
-          <svg width={w} height={H} onPointerMove={onMove} onPointerLeave={() => { setHover(null); tip.hide(); }} role="img" aria-label={aria}>
+          <svg width={w} height={H} onPointerMove={onMove} onPointerLeave={() => { setHover(null); tip.hide(); }} role="img" aria-label={spoken(aria, figures)}>
             {anyUn && hatch.defs}
             {hover != null && <rect className="hoverband" x={padL + hover * slot} y={y0} width={slot} height={plotH} />}
-            {ticks.map((t) => <g key={t}><line className={t ? "grid" : "axis"} x1={padL} x2={w - padR} y1={Y(t)} y2={Y(t)} /><text className="tick" x={padL - 5} y={Y(t) + 4} textAnchor="end">{share ? pct(t) : t ? fmtAxis(fmt(t)) : "0"}</text></g>)}
+            {ticks.map((t) => <g key={t}><line className={t ? "grid" : "axis"} x1={padL} x2={w - padR} y1={Y(t)} y2={Y(t)} /><text className="tick" x={padL - 5} y={Y(t) + 4} textAnchor="end">{share ? pct(t) : t ? fmtAxis(t, fmt) : "0"}</text></g>)}
             {D.at.map((_, b) => <g key={b}>{stack(D.vals, b, 1)}{D.down && stack(D.down, b, -1)}</g>)}
             {un.map((x, b) => (x ? <rect key={b} x={X(b) - Math.max(3, slot * 0.4)} y={y0 + plotH + 3} width={Math.max(6, slot * 0.8)} height={6} rx={1.5} fill={hatch.fill} /> : null))}
             {captions && <><text className="tick" x={padL} y={y0 - 6}>Read</text><text className="tick" x={padL} y={y0 + plotH + 12}>{`Written, on the same scale · peak ${fmt(low)}${read ? ` · ${ratio(written / read)} of read` : ""}`}</text></>}
@@ -202,6 +207,7 @@ export function HeatmapChart({ grid, unpriced, max, keys, parts, cells, m, look 
   const labW = 30, gap = H < 110 ? 2 : 3, cw = Math.max(4, (w - labW - 23 * gap) / 24), ch = Math.max(3, (H - 16 - 7 * gap) / 7);
   const shown = keys.map((k, i) => ({ k, i })).filter(({ k }) => !hidden.has(k));
   const whole = new Set(keys.filter((_, i) => parts[i].some((row) => row.includes(null)) && parts[i].every((row) => row.every((v) => !v))));
+  const busiest = max ? grid.flatMap((row, r) => row.flatMap((v, c) => (v === max ? [`Busiest: ${DAYS[r]} ${hourName(c)}, ${fmtMeasure(m, v)}`] : []))).slice(0, 1) : [m === "cost" ? "Nothing priced" : "Nothing recorded"];
   const cell = (r: number, c: number) => {
     const v = grid[r][c], left = unpriced[r][c], f = max && v ? Math.sqrt(v / max) : 0;
     const box = { x: labW + c * (cw + gap), y: r * (ch + gap), width: cw, height: ch, rx: Math.min(4, cw / 3, ch / 3) };
@@ -226,7 +232,7 @@ export function HeatmapChart({ grid, unpriced, max, keys, parts, cells, m, look 
     <div className="chart">
       <div className="plot" ref={ref}>
         {w > 0 && H > 0 && (
-          <svg width={w} height={H} role="img" aria-label={`Recorded activity by weekday and hour, summed over the range${cells === "shade" ? "" : ", coloured by series"}`}>
+          <svg width={w} height={H} role="img" aria-label={spoken(`Recorded activity by weekday and hour, summed over the range${cells === "shade" ? "" : ", coloured by series"}`, busiest)}>
             {hatch.defs}
             {grid.map((row, r) => <g key={r}>{(ch + gap >= 12 || r % 2 === 0) && <text className="tick" x={0} y={r * (ch + gap) + ch / 2 + 4}>{DAYS[r]}</text>}{row.map((_, c) => cell(r, c))}</g>)}
             {[0, 6, 12, 18].map((hr) => <text key={hr} className="tick" x={labW + hr * (cw + gap)} y={H - 3}>{hourName(hr)}</text>)}
@@ -249,9 +255,9 @@ export function FlowChart({ of, m, look }: { of: (limit: number) => Flow; m: Ele
   const tip = useTip();
   const hatch = useUnpricedHatch();
   const { name, color, pick } = look;
-  const H = Math.max(60, H0 - 4);
+  const H = Math.max(10, H0 - 4);
   // Unpriced responses hang under their node as a hatched stub of fixed height, never sized as money.
-  const nodeW = 10, gap = H0 < 130 ? 4 : 8, stub = f.total ? 8 : 20, labW = look.hide ? 0 : Math.min(200, w * 0.38);
+  const nodeW = 10, gap = H0 < 130 ? 4 : 8, most = Math.max(1, f.left.length, f.right.length), stub = f.total ? 8 : Math.min(20, (H - gap * (most - 1)) / most), labW = look.hide ? 0 : Math.min(200, w * 0.38);
   const x0 = labW, x1 = w - labW - nodeW;
   const usable = (items: FlowNode[]) => Math.max(0, H - gap * Math.max(0, items.length - 1) - stub * items.filter((it) => it.unpriced).length);
   const layout = (items: FlowNode[]) => {
@@ -285,12 +291,13 @@ export function FlowChart({ of, m, look }: { of: (limit: number) => Flow; m: Ele
     }
     return out;
   });
-  const share = (v: number) => (f.total ? pct(v / f.total) : "");
+  const share = (v: number) => (f.total ? ratio(v / f.total) : "");
   const suffix = (r: { value: number }) => (r.value ? share(r.value) : "Unpriced");
   const LINE = 15;
   const labelYs = (M: Map<string, { y: number; t: number }>) => { const ks = [...M.keys()]; const ys = spread(ks.map((k) => M.get(k)!.y + M.get(k)!.t / 2), LINE, H); return new Map(ks.flatMap((k, j) => (j && ys[j] - ys[j - 1] < LINE - 1 ? [] : [[k, ys[j] + 4] as const]))); };
   const LY = labelYs(L), RY = labelYs(R);
-  const label = (g: "project" | "model", k: string, r: { value: number }) => clip(name(g, k), labW - 14 - 7 * (suffix(r).length + 1));
+  const names = (g: "project" | "model", M: Map<string, { value: number }>) => { const ks = [...M.keys()], cut = clipAll(ks.map((k) => name(g, k)), labW - 14 - 7 * (Math.max(0, ...[...M.values()].map((r) => suffix(r).length)) + 1)); return new Map(ks.map((k, i) => [k, cut[i]])); };
+  const LN = names("project", L), RN = names("model", R);
   const node = (x: number, r: { y: number; h: number; unpriced: number }, fill?: string) => <>
     {r.h > 0 && <rect className="node" x={x} y={r.y} width={nodeW} height={r.h} rx={3} style={fill ? { fill } : undefined} />}
     {r.unpriced > 0 && <rect x={x} y={r.y + r.h} width={nodeW} height={stub} rx={2} fill={hatch.fill} />}
@@ -299,7 +306,7 @@ export function FlowChart({ of, m, look }: { of: (limit: number) => Flow; m: Ele
     <div className="chart">
       <div className="plot" ref={ref}>
         {w > 0 && H0 > 0 && (f.total > 0 || f.unpriced > 0) && (
-          <svg width={w} height={H0} role="img" aria-label="Token flow from projects to models">
+          <svg width={w} height={H0} role="group" aria-label="Token flow from projects to models">
             {f.unpriced > 0 && hatch.defs}
             {links.map((l) => (
               <path key={`${l.from}\u0000${l.to}\u0000${l.unpriced ? "u" : "p"}`} className={`link ${hot && hot !== l.from && hot !== l.to ? "dim" : ""}`} d={l.d}
@@ -309,13 +316,13 @@ export function FlowChart({ of, m, look }: { of: (limit: number) => Flow; m: Ele
             {[...L].map(([k, r]) => (
               <g key={k} onPointerEnter={() => setHot(k)} onPointerLeave={() => setHot(null)}>
                 {node(x0, r)}
-                {!look.hide && LY.has(k) && <text className="nlabel" x={x0 - 10} y={LY.get(k)} textAnchor="end" onClick={() => real(k) && pick("project", k)}><title>{`${name("project", k)}${r.unpriced ? ` · ${cellText(r.value || null, r.unpriced, (v) => fmtMeasure(m, v))}` : ""}`}</title>{label("project", k, r)} <tspan className="faint">{suffix(r)}</tspan></text>}
+                {!look.hide && LY.has(k) && <text className="nlabel" x={x0 - 10} y={LY.get(k)} textAnchor="end" {...press(name("project", k), real(k) ? () => pick("project", k) : undefined)}><title>{`${name("project", k)}${r.unpriced ? ` · ${cellText(r.value || null, r.unpriced, (v) => fmtMeasure(m, v))}` : ""}`}</title>{isolate(LN.get(k)!)} <tspan className="faint">{suffix(r)}</tspan></text>}
               </g>
             ))}
             {[...R].map(([k, r]) => (
               <g key={k} onPointerEnter={() => setHot(k)} onPointerLeave={() => setHot(null)}>
                 {node(x1, r, color("model", k))}
-                {!look.hide && RY.has(k) && <text className="nlabel" x={x1 + nodeW + 10} y={RY.get(k)} onClick={() => real(k) && pick("model", k)}><title>{`${name("model", k)}${r.unpriced ? ` · ${cellText(r.value || null, r.unpriced, (v) => fmtMeasure(m, v))}` : ""}`}</title>{label("model", k, r)} <tspan className="faint">{suffix(r)}</tspan></text>}
+                {!look.hide && RY.has(k) && <text className="nlabel" x={x1 + nodeW + 10} y={RY.get(k)} {...press(name("model", k), real(k) ? () => pick("model", k) : undefined)}><title>{`${name("model", k)}${r.unpriced ? ` · ${cellText(r.value || null, r.unpriced, (v) => fmtMeasure(m, v))}` : ""}`}</title>{isolate(RN.get(k)!)} <tspan className="faint">{suffix(r)}</tspan></text>}
               </g>
             ))}
           </svg>
@@ -376,7 +383,7 @@ export function DuelChart({ d, m, look, range, avg }: { d: Duel; m: ElementMeasu
       <div className="plot" ref={ref}>
         {w > 0 && H > 0 && n > 0 && (
           <svg width={w} height={H} onPointerMove={onMove} onPointerLeave={() => { setHover(null); tip.hide(); }} role="img"
-            aria-label={`Each line's share of ${MEASURE_WORDS[m]} per ${d.hourly ? "hour" : "day"}${view.averaged ? ", averaged over 7 days" : ""}, with the days new models first appear${cut > 0 ? `. ${missing}: not compared there` : ""}`}>
+            aria-label={`Each line's share of ${MEASURE_WORDS[m]} per ${d.hourly ? "hour" : "day"}${view.averaged ? ", averaged over 7 days" : ""}, with the days new models first appear. Latest: ${ends.map((l) => `${name(g, l.k)} ${ratio(l.sh[l.last]!)}`).join(", ")}${cut > 0 ? `. ${missing}: not compared there` : ""}.`}>
             {(plotH >= 90 ? [0, 0.25, 0.5, 0.75, 1] : [0, 0.5, 1]).map((f) => <g key={f}><line className={f === 0.5 ? "half" : f ? "grid" : "axis"} x1={padL} x2={w - padR} y1={Y(f)} y2={Y(f)} /><text className="tick" x={padL - 5} y={Y(f) + 4} textAnchor="end">{pct(f)}</text></g>)}
             {cut > 0 && <>{hatch.defs}<rect x={padL} y={padT} width={X(cut) - padL} height={plotH} fill={hatch.fill} opacity={0.3} />{missing!.length * 6.4 + 12 <= X(cut) - padL && <text className="tick halo" x={padL + 6} y={Y(0.62)}>{missing}</text>}</>}
             {marks.map((k) => (
@@ -406,29 +413,24 @@ export function BarsChart({ parts: top, more, whole, fmt, look, sub }: { parts: 
   const tip = useTip();
   const hatch = useUnpricedHatch();
   const { g, name, color, pick } = look;
-  // Another range, measure or grouping ranks other keys: it opens on its top rows. New usage alone keeps the list open.
-  const keys = top.map((p) => p.key).join("|");
-  useLayoutEffect(() => setAll(false), [keys]);
   // The page passes a new `more` with new data; hovering redraws this chart alone and reuses the list.
   const everything = useMemo(() => (all && more ? more() : null), [all, more]);
   // Rows that do not fit fold into Other, so none is cut in half; a `whole` chart has few rows and keeps them all.
   const parts = everything ?? (H > 0 && !whole ? foldParts(top, Math.max(1, Math.floor(H / 14))) : top);
   const named = top.filter((p) => p.key !== OTHER).length;
-  const max = Math.max(1, ...parts.map((p) => (p.key === OTHER ? 0 : p.value ?? 0)));
+  const max = Math.max(0, ...parts.map((p) => (p.key === OTHER ? 0 : p.value ?? 0))) || 1;
   const rows = parts.length + (everything ? 1 : 0), rowH = everything ? 26 : Math.min(44, H / Math.max(1, rows));
   const text = (p: Part) => cellText(p.value, p.unpriced, fmt);
-  const label = (p: Part) => (p.key === OTHER && p.members ? `Other · ${p.members.toLocaleString()} more` : name(g, p.key));
-  const labW = look.hide ? 0 : Math.min(190, Math.max(...parts.map((p) => label(p).length * 6.6 + 12)), w * 0.45);
+  const label = (p: Part) => (p.key === OTHER && p.members ? `Other · ${fmtCount(p.members)} more` : name(g, p.key));
+  const labW = look.hide ? 0 : Math.min(190, Math.max(...parts.map((p) => textPx(label(p)) + 12)), w * 0.45), cut = clipAll(parts.map(label), labW - 6);
   // The longest scale at which every bar still leaves room for its own value.
   const scale = Math.max(0, Math.min(...parts.flatMap((p) => (p.key === OTHER || !p.value ? [] : [(w - labW - 12 - 6.6 * text(p).length) / (p.value / max)]))));
-  const open = (p: Part) => (p.key === OTHER && more ? () => { tip.hide(); setAll(true); } : real(p.key) ? () => pick(g, p.key) : undefined);
-  /** A clickable SVG label that a keyboard can reach and press. */
-  const press = (act: () => void) => ({ role: "button", tabIndex: 0, onClick: act, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(); } } });
+  const open = (p: Part) => (p.key === OTHER && more ? () => { tip.hide(); setAll(true); } : real(p.key) && !whole ? () => pick(g, p.key) : undefined);
   return (
     <div className="chart">
       <div className="plot" ref={ref} style={everything ? { overflowY: "auto" } : undefined}>
         {w > 0 && H > 0 && (
-          <svg width={w} height={Math.max(H, rows * rowH)} role="img" aria-label={everything ? `Ranking, all ${parts.length} largest first` : "Ranking, largest first"}>
+          <svg width={w} height={Math.max(H, rows * rowH)} role="group" aria-label={everything ? `Ranking, all ${parts.length} largest first` : "Ranking, largest first"}>
             {hatch.defs}
             {parts.map((p, i) => {
               const y = i * rowH, bh = Math.min(18, rowH * 0.6), bw = p.value == null ? 2.5 * bh : Math.max(2, Math.min(w, scale) * (p.value / max));
@@ -436,8 +438,8 @@ export function BarsChart({ parts: top, more, whole, fmt, look, sub }: { parts: 
               return (
                 <g key={p.key} onPointerMove={(e) => tip.show(e, <><div className="tt">{label(p)}</div><div className="tr">Value<b>{text(p)}</b></div>{folded && more && <div className="tr">Click to list every one</div>}{sub && <div className="tr">{sub(p.key)}</div>}</>)} onPointerLeave={tip.hide}>
                   {folded && more
-                    ? <text className="rlabel rmore" x={0} y={y + rowH / 2 + 4} {...press(open(p)!)}>{look.hide ? `${label(p)}  ${text(p)}` : clip(label(p), labW - 6)}</text>
-                    : !look.hide && <text className="rlabel" x={0} y={y + rowH / 2 + 4} onClick={open(p)}>{clip(label(p), labW - 6)}</text>}
+                    ? <text className="rlabel rmore" x={0} y={y + rowH / 2 + 4} {...press(label(p), open(p))}>{look.hide ? `${label(p)}  ${text(p)}` : cut[i]}</text>
+                    : !look.hide && <text className="rlabel" x={0} y={y + rowH / 2 + 4} {...press(label(p), open(p))}>{cut[i]}</text>}
                   {folded
                     ? !look.hide && <text className="tick num" x={labW} y={y + rowH / 2 + 4}>{text(p)}</text>
                     : <>
@@ -447,7 +449,7 @@ export function BarsChart({ parts: top, more, whole, fmt, look, sub }: { parts: 
                 </g>
               );
             })}
-            {everything && <text className="rlabel rmore" x={0} y={parts.length * rowH + rowH / 2 + 4} {...press(() => { tip.hide(); setAll(false); })}>Show the top {named} only</text>}
+            {everything && <text className="rlabel rmore" x={0} y={parts.length * rowH + rowH / 2 + 4} {...press(`Show the top ${named} only`, () => { tip.hide(); setAll(false); })}>Show the top {named} only</text>}
           </svg>
         )}
       </div>
@@ -461,14 +463,14 @@ export function BarsChart({ parts: top, more, whole, fmt, look, sub }: { parts: 
 /** A tile's dollars: from $1,000 the cents only make the figure harder to read. */
 const tileUSD = (v: number) => (v >= 1000 ? `$${Math.round(v).toLocaleString("en-US")}` : fmtUSD(v));
 const ESTIMATE = "API-equivalent estimate, not your bill";
-const leftOut = (n: number) => `${n.toLocaleString()} unpriced ${n === 1 ? "response" : "responses"} not included`;
+export const leftOut = (n: number) => `${fmtCount(n)} unpriced ${n === 1 ? "response" : "responses"} not included`;
 
 export function Kpis({ cur, prev, comparable, why }: { cur: Totals; prev: Totals; comparable: boolean; why: string }) {
   const delta = (k: "tokens" | "cost" | "responses" | "output") => <Delta a={cur[k]} b={prev[k]} comparable={comparable} why={why} />;
   const items = [
     { k: "Tokens", v: fmtTokens(cur.tokens), d: delta("tokens") },
-    { k: "Est. cost", v: unpricedOnly(cur) ? "Unpriced" : tileUSD(cur.cost), d: costComparable(cur, prev) ? delta("cost") : null, note: cur.unpriced ? `${cur.unpriced.toLocaleString()} unpriced` : "Not your bill", title: cur.unpriced ? leftOut(cur.unpriced) : ESTIMATE },
-    { k: "Responses", v: cur.responses.toLocaleString(), d: delta("responses") },
+    { k: "Est. cost", v: unpricedOnly(cur) ? "Unpriced" : tileUSD(cur.cost), d: costComparable(cur, prev) ? delta("cost") : null, note: cur.unpriced ? `${fmtCount(cur.unpriced)} unpriced` : "Not your bill", title: cur.unpriced ? leftOut(cur.unpriced) : ESTIMATE },
+    { k: "Responses", v: fmtCount(cur.responses), d: delta("responses") },
     { k: "Output", v: fmtTokens(cur.output), d: delta("output") },
   ];
   return (
@@ -545,14 +547,14 @@ const TOKEN_TYPE = { input: "Uncached input", cacheRead: "Cache read", cacheWrit
 
 /** Estimated cost per token type, largest first, under the blended price per million priced tokens. */
 export function CostMixChart({ m, look }: { m: CostMix; look: Look }) {
-  if (!m.tokens) return <div className="cempty">{m.unpriced ? `Only unpriced responses: ${m.unpriced.toLocaleString()}.` : "No priced usage in this range."}</div>;
+  if (!m.tokens) return <div className="cempty">{m.unpriced ? `Only unpriced responses: ${fmtCount(m.unpriced)}.` : "No priced usage in this range."}</div>;
   const share = (v: number) => (m.cost ? ratio(v / m.cost) : "0%");
   const perM = (cost: number, tokens: number) => (tokens ? `${fmtUSD((cost / tokens) * 1e6)} per million` : "no tokens");
   const bars: Part[] = m.parts.filter((p) => p.cost > 0 || p.tokens > 0).map((p) => ({ key: p.type, value: p.cost, unpriced: 0 }));
   const of = (k: string) => m.parts.find((p) => p.type === k)!;
   return (
     <div className="costmix">
-      <div className="cmhead" title={m.unpriced ? `${m.unpriced.toLocaleString()} unpriced responses not included` : undefined}><b className="num">{perM(m.cost, m.tokens)}</b><span className="faint"> tokens · {fmtTokens(m.tokens)} priced{m.unpriced ? ` · ${m.unpriced.toLocaleString()} unpriced` : ""}</span></div>
+      <div className="cmhead" title={m.unpriced ? leftOut(m.unpriced) : undefined}><b className="num">{perM(m.cost, m.tokens)}</b><span className="faint"> tokens · {fmtTokens(m.tokens)} priced{m.unpriced ? ` · ${fmtCount(m.unpriced)} unpriced` : ""}</span></div>
       <BarsChart whole parts={bars} fmt={(v) => `${fmtUSD(v)} · ${share(v)}`} look={{ ...look, name: (_g, k) => TOKEN_TYPE[k as keyof typeof TOKEN_TYPE] ?? k, color: () => "var(--accent)", pick: () => {} }}
         sub={(k) => `${fmtTokens(of(k).tokens)} tokens · ${perM(of(k).cost, of(k).tokens)}`} />
     </div>
@@ -584,9 +586,9 @@ export function TableChart({ rows, g, look }: { rows: TableRow[]; g: GroupDim; l
               <td className="r num">{fmtTokens(r.tokens)}</td><td className="r num c-out">{fmtTokens(r.output)}</td>
               <td className="r num c-cache">{r.cacheRead == null ? none("These responses do not report cache reads", "Not reported") : <>{fmtTokens(r.cacheRead)}{r.cacheShare != null && <span className="faint" title={r.cacheUnreported ? `${responses(r.cacheUnreported)} not counted: they do not report cache reads` : undefined}> {ratio(r.cacheShare)}{r.cacheUnreported > 0 && "*"}</span>}</>}</td>
               <td className="r num c-size">{r.typical == null ? none("This tool records whole turns or sessions, not single responses", "Not recorded") : <>{fmtTokens(r.typical)}<span className="faint">, {fmtTokens(r.large)}</span></>}</td>
-              <td className="r num">{r.cost == null ? none("These responses use a model with no public price", "Unpriced") : <>{fmtUSD(r.cost)}{r.unpriced > 0 && <span className="faint" title={leftOut(r.unpriced)}> + {r.unpriced.toLocaleString()} unpriced</span>}</>}</td>
-              <td className="r num c-resp">{r.responses.toLocaleString()}</td>
-              <td className="c-share"><span className="share"><i style={{ width: `${Math.max(1, r.share * 100)}%`, background: color(g, r.key) }} /></span><span className="faint num"> {(r.share * 100).toFixed(1)}%</span></td>
+              <td className="r num">{r.cost == null ? none("These responses use a model with no public price", "Unpriced") : <>{fmtUSD(r.cost)}{r.unpriced > 0 && <span className="faint" title={leftOut(r.unpriced)}> + {fmtCount(r.unpriced)} unpriced</span>}</>}</td>
+              <td className="r num c-resp">{fmtCount(r.responses)}</td>
+              <td className="c-share"><span className="share"><i style={{ width: `${Math.max(1, r.share * 100)}%`, background: color(g, r.key) }} /></span><span className="faint num"> {tenths(r.share)}</span></td>
             </tr>
           ))}
         </tbody>

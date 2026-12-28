@@ -4,12 +4,13 @@ import { addDashboard, FULL_MESSAGE, isFull, newDashboard, newId, STARTERS, type
 import { seenIn } from "@shared/dashdata";
 import { priceLookup } from "@shared/pricing";
 import { projectNamer } from "@shared/projects";
-import { OTHER, UNATTRIBUTED } from "@shared/query";
+import { fmtCount, OTHER, UNATTRIBUTED } from "@shared/query";
 import { rescanMessage } from "@shared/refresh";
 import { resolveTheme, TOOL_IDS, TOOL_NAMES, type AppSnapshot, type LimitSourceId, type Settings, type ToolId, type UpdateState } from "@shared/types";
 import { api, useSnapshot } from "./app-state";
 import { DashboardView } from "./dash/Dashboard";
 import { Onboarding } from "./Folders";
+import { Guard } from "./Guard";
 import { useProjectIconLoader } from "./icons";
 import { buildColors, Dialog, Icon, KEY, MAC, radioKeys } from "./ui";
 import { LimitsView } from "./views/Limits";
@@ -188,7 +189,7 @@ function Shell({ snap }: { snap: AppSnapshot }) {
     <div className={`shell ${focus ? "focusmode" : ""} ${peek && !full ? "peek" : ""}`}>
       {snap.simulation && <div className="sim" role="note"><b>Test mode.</b> {snap.simulation}. Readings from stand-in tools are not live evidence.</div>}
       {!focus && !later && snap.update.version && <UpdateBar u={snap.update} later={() => setLater(true)} />}
-      <main className="content" key={page}>
+      <main className="content" key={page}><Guard>
         {current && (
           <DashboardView d={current} set={(d) => commit(dashboards.map((x) => (x.id === d.id ? { ...d, updatedAt: Date.now() } : x)))}
             snap={snap} records={snap.records} now={now} price={price} name={name} color={color} focus={focus}
@@ -198,7 +199,7 @@ function Shell({ snap }: { snap: AppSnapshot }) {
         )}
         {page === "limits" && <div className={`page wide ${focus ? "focus" : ""}`}>{!focus && <h1>Limits</h1>}<LimitsView snap={snap} now={now} refresh={refreshLimits} name={name} color={color} /></div>}
         {page === "settings" && <div className="page"><h1>Settings</h1><SettingsView snap={snap} toast={toast} rescan={rescan} name={name} color={color} /></div>}
-      </main>
+      </Guard></main>
 
       {focus && !full && <div className="peekzone" onPointerEnter={() => setPeek(true)} aria-hidden="true" />}
       <nav className="bar" aria-label="Pages" onPointerLeave={() => setPeek(false)}>
@@ -210,7 +211,7 @@ function Shell({ snap }: { snap: AppSnapshot }) {
           <button className="tab add" onClick={() => (isFull(dashboards) ? setCapDialog(true) : setDialog({ mode: "new" }))} title="New dashboard">{Icon.plus}<span className="tlabel">New</span></button>
         </div>
         <div className="grow" />
-        <span className="status faint">{h.scanning ? `Reading history ${h.filesDone}/${h.filesTotal}` : `${snap.records.length.toLocaleString()} responses`}</span>
+        <span className="status faint">{h.scanning ? `Reading history ${h.filesDone}/${h.filesTotal}` : `${fmtCount(snap.records.length)} responses`}</span>
         <button className={`icon ${h.scanning ? "spin" : ""}`} title="Read new history now" aria-label="Read new history now" onClick={async () => { const r = await rescan(); toast(rescanMessage(r.change, r.errors, r.saveError)); }}>{Icon.refresh}</button>
         <button className="icon" aria-pressed={focusOn} title="Focus mode: hide every control · F" aria-label="Focus mode" onClick={() => setFocus(!focusOn)}>{Icon.focus}</button>
         <button className="icon" aria-pressed={snap.fullScreen} title={`Full screen · ${KEY.full}`} aria-label="Full screen" onClick={() => void api.setFullScreen()}>{Icon.full}</button>

@@ -133,6 +133,24 @@ describe("a store that will not open", () => {
     return d;
   };
 
+  it("keeps reading after a downgrade without rewriting a newer store", () => {
+    const d = used(3), path = join(d, "history.db"), sql = new DatabaseSync(path);
+    sql.exec("update meta set v = v + 1 where k = 'reader'; alter table rec add column extra int");
+    sql.close();
+    const { db } = start(d);
+    expect(db.count).toBe(8);
+    db.put("/c/new.jsonl", entry("claude", []), [rec("claude:new", "claude")]);
+    db.change();
+    db.save();
+    expect(db.count).toBe(9);
+    db.close();
+    const newer = new DatabaseSync(path, { readOnly: true });
+    try {
+      expect(newer.prepare("select v from meta where k = 'reader'").get()!.v).toBe(String(READER_VERSION + 1));
+      expect(newer.prepare("select v from meta where k = 'count'").get()!.v).toBe("8");
+    } finally { newer.close(); }
+  });
+
   it("damage inside it is found at start, and what can still be read of it is carried over", () => {
     const d = used(3000), f = join(d, "history.db"), bytes = readFileSync(f);
     bytes.fill(0xff, 200_000, 212_000);

@@ -38,6 +38,27 @@ describe("Prices", () => {
     expect(p.table).toMatchObject({ source: "bundled", fetchedAt: "2026-10-01", lastError: "couldn't reach the public price list (offline?)" });
   });
 
+  it("says in plain words that a proxy or a missing network kept the list away", async () => {
+    const s = setup();
+    for (const why of ["net::ERR_INTERNET_DISCONNECTED", "net::ERR_PROXY_CONNECTION_FAILED", "net::ERR_CERT_AUTHORITY_INVALID"]) {
+      const p = new Prices(s.store, s.bundled, (async () => { throw new Error(why); }) as unknown as typeof fetch);
+      await p.refreshIfDue(Date.parse("2026-10-19T08:00:00Z"));
+      expect(p.table.lastError).toBe("couldn't reach the public price list (offline?)");
+    }
+  });
+
+  it("fetches again when the computer's clock was ahead at the last fetch", async () => {
+    const s = setup(), now = Date.parse("2026-10-19T08:00:00Z");
+    const ahead = new Prices(s.store, s.bundled, okFetch);
+    await ahead.refreshIfDue(Date.parse("2031-01-01T00:00:00Z"));
+    expect(await ahead.refreshIfDue(now), "in the same run, once the clock is right").toBe(true);
+    expect(ahead.table.fetchedAt).toBe("2026-10-19");
+    await s.store.write("prices.json", { ...ahead.table, fetchedAt: "2031-01-01", fetchedAtIso: "2031-01-01T00:00:00.000Z" });
+    const later = new Prices(s.store, s.bundled, okFetch);
+    expect(await later.refreshIfDue(now), "at a later start").toBe(true);
+    expect(later.table.fetchedAt).toBe("2026-10-19");
+  });
+
   it("refreshes from LiteLLM, keeps direct vendor entries only, saves, and waits a day before the next fetch", async () => {
     const s = setup();
     const now = Date.parse("2026-10-19T08:00:00Z");

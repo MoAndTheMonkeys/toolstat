@@ -117,6 +117,24 @@ it("adds a new source due at once, drops a removed one, and records an extra fol
 
 const reading = (account?: string): LimitReading => ({ tool: "claude", state: { kind: "rows", windows: [{ id: "session:0", label: "Session (5 hours)", usedPercent: 10, resetsAt: null, windowMins: 300 }] }, observedAt: 0, toolVersion: null, ...(account ? { account } : {}) });
 const status = (source: LimitSourceId, r: LimitReading | null): ToolLimitStatus => ({ tool: "claude", source, lastGood: r, lastAttempt: r, checking: false, nextCheckAt: null, consecutiveFailures: 0 });
+
+it.each(["changed", "signed-out"])("drops the previous account's meters when the new check reports %s", async (mode) => {
+  const saved = { claude: reading("aaaa") }, initial = { ...saved };
+  const p = new Poller({ tools: ["claude"], initial, intervalMin: () => 5, onChange: () => {},
+    read: async () => mode === "changed"
+      ? { state: { kind: "error", detail: "offline" }, version: null, account: "bbbb" }
+      : { state: { kind: "signed-out", detail: "signed out" }, version: null } });
+  p.tick();
+  await new Promise((r) => setTimeout(r, 10));
+  const limits = p.snapshot();
+  expect(limits.claude.lastAttempt?.state.kind).toBe(mode === "changed" ? "error" : "signed-out");
+  expect(limits.claude.lastGood).toBeNull();
+  expect(limitsToSave(limits, saved, () => true).claude).toBeNull();
+  p.setSources([]);
+  p.setSources(["claude"]);
+  expect(p.snapshot().claude.lastGood).toBeNull();
+  await p.stop();
+});
 const snapWith = (other: string | undefined, extra?: Partial<AppSnapshot>) => ({
   toolAccounts: signIns(second("claude")),
   limits: { claude: status("claude", reading("aaaa")), "claude@/h/.claude-second": status("claude@/h/.claude-second", reading(other)) },
@@ -278,4 +296,13 @@ it("one account read from two Codex folders is shown once, and never matched wit
   const snap = { toolAccounts: signIns(second("codex")), limits: { claude: of("claude", "claude"), codex: of("codex", "codex"), "codex@/h/.codex-second": of("codex", "codex@/h/.codex-second") } } as unknown as AppSnapshot;
   expect([...sameAccount(snap)]).toEqual([["codex@/h/.codex-second", "Main"]]);
   expect(limitLines(snap).map((l) => l.source)).toEqual(["claude", "codex"]);
+});
+
+it("draws one account's good reading when the check of its other folder failed", () => {
+  const main = "claude" as LimitSourceId, other = "claude@/h/.claude-second" as LimitSourceId, snap = snapWith("aaaa");
+  snap.limits[main].lastAttempt = { ...reading("aaaa"), state: { kind: "error", detail: "offline" }, observedAt: 1 };
+  expect(limitLines(snap, "claude").map((l) => l.source)).toEqual([other]);
+  expect([...sameAccount(snap)]).toEqual([[main, "Second"]]);
+  snap.limits[other].lastAttempt = { ...reading("aaaa"), state: { kind: "error", detail: "offline" }, observedAt: 1 };
+  expect(limitLines(snap, "claude").map((l) => l.source)).toEqual([main]);
 });

@@ -1,15 +1,15 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { FAMILY_NAME, familyColor } from "@shared/colors";
-import { DB_TOOLS, formatChangedText, INTERVAL_PRESETS, sourceHealth, TOOL_IDS, TOOL_NAMES, type AppSnapshot, type FormatChange, type SourceHealth, type Background, type ToolAccount, type LimitSourceId, type LimitToolId, type RescanResult, type Settings, type ThemePref, type ToolId, type UpdateState, withKnownFolders } from "@shared/types";
+import { DB_TOOLS, formatChangedText, INTERVAL_PRESETS, sourceHealth, TOOL_IDS, TOOL_NAMES, type AppSnapshot, type FormatChange, type SourceHealth, type Background, type DataFolder, type ToolAccount, type RescanResult, type Settings, type ThemePref, type ToolId, type UpdateState, withKnownFolders } from "@shared/types";
 import { hasLimits, TOOLS } from "@shared/tool-table";
 import { rescanMessage } from "@shared/refresh";
-import { hideWindows, limitHidden, limitLines, sameAccount } from "@shared/limit-rows";
-import { fmtDate } from "@shared/query";
+import { hideWindows, limitHidden, limitSwitches, readState, sameAccount } from "@shared/limit-rows";
+import { fmtCount, fmtDate } from "@shared/query";
 import { api } from "../app-state";
 import { Glyph, KEY } from "../ui";
 import { HubSettings } from "../accounts";
-import { FolderList } from "../Folders";
+import { editedFolders, type FolderEdit, FolderList } from "../Folders";
 import type { Colorer, Namer } from "../dash/charts";
 
 /** The system scheme. Re-read when the theme setting changes: the media query follows the app's own override. */
@@ -25,31 +25,8 @@ function useSystemDark(theme: ThemePref) {
   return dark;
 }
 
-interface LimitRow { id: string; win: string }
-interface LimitLine { source: LimitSourceId; name: string | null; rows: LimitRow[] }
-interface LimitGroup { tool: LimitToolId; lines: LimitLine[] }
-
-function limitGroups(snap: AppSnapshot): LimitGroup[] {
-  const groups: LimitGroup[] = [];
-  for (const l of limitLines(snap, undefined, [])) {
-    const g = snap.limits[l.source].lastGood;
-    if (g?.state.kind !== "rows" || !g.state.windows.length) continue;
-    const line = { source: l.source, name: l.account ?? null, rows: g.state.windows.map((w) => ({ id: w.id, win: w.label })) };
-    const last = groups.at(-1);
-    if (last?.tool === l.tool) last.lines.push(line);
-    else groups.push({ tool: l.tool, lines: [line] });
-  }
-  // An account turned off as a whole isn't read, so it has one switch, which brings it back.
-  for (const a of [...snap.toolAccounts, ...snap.hub.accounts.map((h) => ({ ...h, name: h.name ? `Hub · ${h.name}` : "Hub" }))]) {
-    if (!(snap.settings.hiddenLimits ?? []).includes(`${a.source}/*`) || groups.some((g) => g.lines.some((l) => l.source === a.source))) continue;
-    const line = { key: a.source, source: a.source, name: a.name === "Main" ? null : a.name, rows: [] }, own = groups.find((g) => g.tool === a.tool);
-    if (own) own.lines.push(line);
-    else groups.push({ tool: a.tool, lines: [line] });
-  }
-  return groups;
-}
-
-function LimitRows({ groups, hidden, save }: { groups: LimitGroup[]; hidden: string[]; save: (hidden: string[]) => void }) {
+/** One switch per account, its windows as checkboxes under it, and the last answer of one that has no windows. */
+function LimitRows({ groups, hidden, save }: { groups: ReturnType<typeof limitSwitches>; hidden: string[]; save: (hidden: string[]) => void }) {
   return groups.map((g) => {
     const solo = g.lines.length === 1, label = TOOL_NAMES[g.tool];
     return (
@@ -57,20 +34,20 @@ function LimitRows({ groups, hidden, save }: { groups: LimitGroup[]; hidden: str
         {!solo && <div className="lstool"><Glyph tool={g.tool} />{label}</div>}
         {g.lines.map((l) => {
           const name = l.name ?? (solo ? null : "This computer");
-          const rowLabel = (r: LimitRow) => `Show ${label} ${[l.name, r.win].filter(Boolean).join(" · ")}`;
-          const ids = l.rows.map((r) => r.id);
+          const rowLabel = (w: string) => `Show ${label} ${[l.name, w].filter(Boolean).join(" · ")}`;
+          const ids = l.windows.map((w) => w.id);
           const shown = ids.filter((i) => !limitHidden(hidden, l.source, i)).length;
-          const mixed = shown > 0 && shown < ids.length;
-          const set = (change: string[], off: boolean) => save(ids.length ? hideWindows(hidden, l.source, ids, change, off) : hidden.filter((k) => k !== `${l.source}/*`));
+          const on = ids.length ? shown > 0 : !hidden.includes(`${l.source}/*`), mixed = on && shown < ids.length;
+          const set = (change: string[], off: boolean) => save(ids.length || off ? hideWindows(hidden, l.source, ids, change, off) : hidden.filter((k) => k !== `${l.source}/*`));
           return (
             <div className={`lsline${solo ? " solo" : ""}`} key={l.source}>
-              <div className="lsname">{solo ? <><Glyph tool={g.tool} />{label}{name && <span className="faint">{name}</span>}</> : name}</div>
-              <label className={`switch${mixed ? " mixed" : ""}`}><input type="checkbox" checked={shown > 0} ref={(el) => { if (el) el.indeterminate = mixed; }} onChange={() => set(ids, shown > 0)} aria-label={l.rows.length === 1 ? rowLabel(l.rows[0]) : `Show ${label} ${name ?? ""}`.trim()} /><span /></label>
-              {l.rows.length > 1 && (
+              <div className="lsname">{solo ? <><Glyph tool={g.tool} />{label}{name && <span className="faint">{name}</span>}</> : name}{l.status && <span className="faint">{on ? l.status : "Turned off"}</span>}</div>
+              <label className={`switch${mixed ? " mixed" : ""}`}><input type="checkbox" checked={on} ref={(el) => { if (el) el.indeterminate = mixed; }} onChange={() => set(ids, on)} aria-label={l.windows.length === 1 ? rowLabel(l.windows[0].label) : `Show ${label} ${name ?? ""}`.trim()} /><span /></label>
+              {l.windows.length > 1 && (
                 <div className="lswins">
-                  {l.rows.map((r) => {
-                    const on = !limitHidden(hidden, l.source, r.id);
-                    return <label key={r.id} className="wchip"><input type="checkbox" checked={on} onChange={() => set([r.id], on)} aria-label={rowLabel(r)} />{r.win}</label>;
+                  {l.windows.map((w) => {
+                    const shows = !limitHidden(hidden, l.source, w.id);
+                    return <label key={w.id} className="wchip"><input type="checkbox" checked={shows} onChange={() => set([w.id], shows)} aria-label={rowLabel(w.label)} />{w.label}</label>;
                   })}
                 </div>
               )}
@@ -84,7 +61,7 @@ function LimitRows({ groups, hidden, save }: { groups: LimitGroup[]; hidden: str
 
 function changeDetail(c: FormatChange): string {
   if (c.kind === "unknown") return `Records of a type it doesn't know: ${c.types.join(", ")}.`;
-  if (c.kind === "skipped") return `${c.skipped.toLocaleString()} of its newest ${c.lines.toLocaleString()} lines couldn't be read.`;
+  if (c.kind === "skipped") return `${fmtCount(c.skipped)} of its newest ${fmtCount(c.lines)} lines couldn't be read.`;
   if (c.kind === "schema") return `Its database has no ${c.missing}.`;
   if (c.kind === "unreadable") return "Its database couldn't be opened or read. Toolstat tries again at every read.";
   return c.fields.length ? `Its limits reply had these fields: ${c.fields.join(", ")}.` : "Its limits reply had a shape Toolstat doesn't know.";
@@ -93,7 +70,7 @@ function changeDetail(c: FormatChange): string {
 /** A tool's history and format state, with what stopped reading. */
 function FormatState({ h, toast }: { h: SourceHealth; toast: (m: string) => void }) {
   const rows = DB_TOOLS.has(h.tool) ? "rows" : "lines";
-  const read = h.history && <><br />{`Newest ${h.history.lines.toLocaleString()} ${rows} read`}{h.history.skipped > 0 ? `, ${h.history.skipped.toLocaleString()} skipped` : ""}.</>;
+  const read = h.history && <><br />{`Newest ${fmtCount(h.history.lines)} ${rows} read`}{h.history.skipped > 0 ? `, ${fmtCount(h.history.skipped)} skipped` : ""}.</>;
   if (!h.changed) return read ?? null;
   return <>
     {read}
@@ -122,7 +99,9 @@ const updateLine = (u: UpdateState) => (u.phase === "downloading" ? `Downloading
 
 export function SettingsView({ snap, toast, rescan, name, color }: { snap: AppSnapshot; toast: (m: string) => void; rescan: () => Promise<RescanResult>; name: Namer; color: Colorer }) {
   const offered = withKnownFolders(snap.settings.folders ?? [], snap.folderCandidates, snap.settings.seenFolders ?? []);
-  const [folders, setFolders] = useState(offered.folders);
+  const [edit, setEdit] = useState<FolderEdit | null>(null);
+  const folders = editedFolders(edit, offered.folders);
+  const setFolders = (next: DataFolder[]) => setEdit({ on: offered.folders, folders: next });
   const foldersEdited = JSON.stringify(folders) !== JSON.stringify(offered.folders);
   const s = snap.settings;
   const sysDark = useSystemDark(s.theme);
@@ -156,23 +135,20 @@ export function SettingsView({ snap, toast, rescan, name, color }: { snap: AppSn
     );
   };
   const hidden = s.hiddenLimits ?? [];
-  const groups = limitGroups(snap);
-  const signIns = snap.toolAccounts.filter((a) => snap.toolAccounts.some((b) => b.tool === a.tool && b !== a));
+  const groups = limitSwitches(snap);
+  const several = (a: ToolAccount) => snap.toolAccounts.some((b) => b.tool === a.tool && b !== a);
+  const signIns = snap.toolAccounts.filter((a) => several(a) || snap.tools[a.tool]?.found);
   const same = sameAccount(snap);
   const signInState = (a: ToolAccount) => {
-    const st = snap.limits[a.source], last = st?.lastAttempt?.state.kind;
-    if (same.has(a.source)) return `Same account as ${same.get(a.source)}: shown once`;
-    if (!st) return "Turned off under Limits";
-    if (st.checking) return "Checking…";
-    return !last ? "Not checked yet" : last === "signed-out" ? "Signed out" : last === "rows" ? "Read" : last === "error" ? "Couldn't read" : "No limit reading";
+    return same.has(a.source) ? `Same account as ${same.get(a.source)}: shown once` : readState(snap.limits[a.source]);
   };
-  const accountFolders = signIns.length > 0 && <>
-    <h2>Several sign-ins</h2>
+  const accountFolders = <>
+    <h2>Sign-ins on this computer</h2>
     <div className="card">
-      <div className="srow"><div className="d">Each folder below holds a sign-in of its own and is asked for its own limits. A folder counts when it is ticked under Data.</div><span /></div>
+      <div className="srow"><div className="d">{signIns.length ? "Toolstat asks each of these for its limits. A second sign-in of a tool is listed when its folder is ticked under Data. To sign in or out, use the tool itself." : "No tool with plan limits was found on this computer."}</div><span /></div>
       {signIns.map((a) => (
         <div key={a.source} className="srow">
-          <div><div className="t"><Glyph tool={a.tool} /> {TOOL_NAMES[a.tool]} · {a.name}{a.fromEnv && <span className="faint"> · from {TOOLS[a.tool].homeVar}</span>}</div><div className="d">{a.dir}</div></div>
+          <div><div className="t"><Glyph tool={a.tool} /> {TOOL_NAMES[a.tool]}{several(a) && ` · ${a.name}`}{a.fromEnv && <span className="faint"> · from {TOOLS[a.tool].homeVar}</span>}</div><div className="d">{a.dir}</div></div>
           <span className="faint">{signInState(a)}</span>
         </div>
       ))}
@@ -184,20 +160,24 @@ export function SettingsView({ snap, toast, rescan, name, color }: { snap: AppSn
       <h2>Limits</h2>
       <div className="card">
         <div className="srow">
-          <div><div className="t">Check limits every <span className="badge stale" title="Neither vendor publishes a limit for these reads">Provisional presets</span></div><div className="d">While you use this window, or while one of a tool's limits is at 80% or more. Otherwise a tool you use here is asked every 15 minutes, and one you don't, every hour. No prompt, no model call.</div></div>
+          <div><div className="t">Check limits every</div><div className="d">While you use this window, or when a limit is nearly used up. In the background Toolstat asks less often: every 15 minutes for a tool in use, every hour for the others.</div></div>
           <div className="seg" role="group" aria-label="Interval">
             {INTERVAL_PRESETS.map((m) => <button key={m} aria-pressed={s.limitIntervalMin === m} onClick={() => api.setSettings({ limitIntervalMin: m }).then(() => toast(`Limits will be checked every ${m} minutes while you use Toolstat.`), () => toast("Couldn't save the interval on this computer."))}>{m} min</button>)}
           </div>
         </div>
         <div className="srow col">
-          <div><div className="t">Rows on the Limits page</div><div className="d">Turn off what you don't need, there and in Limits widgets. An account turned off as a whole is not asked.</div></div>
-          {groups.length ? <div><LimitRows groups={groups} hidden={hidden} save={(h) => set({ hiddenLimits: h }, "the Limits rows")} /></div> : <div className="d">Each tool's rows appear here after its first reading.</div>}
+          <div><div className="t">Rows on the Limits page</div><div className="d">Turn off what you don't want to see on the Limits page and in Limits widgets. Toolstat stops asking an account that is turned off.</div></div>
+          {groups.length ? <div><LimitRows groups={groups} hidden={hidden} save={(h) => set({ hiddenLimits: h }, "the Limits rows")} /></div> : <div className="d">No tool with plan limits was found on this computer.</div>}
         </div>
         <div className="srow col">
           <details className="more"><summary>How limits are read</summary>
-            <div className="d">One check per tool at a time. Refresh shares the same limit and waits at least a minute between checks. While the screen is locked, on Windows and Mac, no tool is asked; hub accounts are always read at the chosen interval. A tool that is signed out, missing or reports no limits is asked hourly: use its check button after signing in.</div>
-            <div className="d">Latest readings only: date ranges and dashboard selections don't apply. Claude Code, Codex, Grok and Kimi Code are asked for their windows directly, with no chat message and no model call; Muse is asked the same way, and may have no reading before your first use in a new window. A reading shows when Toolstat read it, not how fresh the tool's own data is. A window a tool doesn't report is not drawn, never guessed. A session window with no reset time and nothing used has not started yet: it starts with your next message.</div>
-            <div className="d">Your own CLIProxyAPI hub can also supply limits for each Claude Code, Codex, Kimi, Grok and Antigravity account it lists, read from that account's usage page; Meta accounts are read from Muse itself.</div>
+            <ul className="d">
+              <li>Toolstat asks each tool for the limits it shows you itself. No message is sent and no model is called.</li>
+              <li>A tool is asked at most once a minute. One that is signed out or reports no limits is asked every hour: after you sign in, press Retry on the Limits page.</li>
+              <li>While the screen is locked, on Windows and Mac, only the accounts of a connected hub are asked.</li>
+              <li>These are the latest readings, so a dashboard's dates and selection don't change them. A reading says when Toolstat took it; the tool's own figure can be older.</li>
+              <li>A limit that a tool doesn't report is left out, never guessed. Muse may report none until you first use it in a new window, and a 5-hour session marked "not started" begins with your next message.</li>
+            </ul>
           </details>
         </div>
       </div>
@@ -262,14 +242,14 @@ export function SettingsView({ snap, toast, rescan, name, color }: { snap: AppSn
         <div><div className="t">Folders Toolstat may read</div><div className="d">Only ticked folders are read. Unticking one removes its usage from the dashboards; the files themselves are never changed.</div></div>
         <FolderList folders={folders} setFolders={setFolders} candidates={snap.folderCandidates} counts={foldersEdited ? undefined : snap.history.perFolder} scanning={snap.history.scanning} />
         <div className="dact" style={{ marginTop: 4 }}>
-          <span className="faint">{snap.history.scanning ? `Reading ${snap.history.filesDone.toLocaleString()} of ${snap.history.filesTotal.toLocaleString()} files…` : foldersEdited ? "Save to read the changed folders." : ""}</span>
+          <span className="faint">{snap.history.scanning ? `Reading ${fmtCount(snap.history.filesDone)} of ${fmtCount(snap.history.filesTotal)} files…` : foldersEdited ? "Save to read the changed folders." : ""}</span>
           <button className="btn ghost" disabled={rescanning || snap.history.scanning || foldersEdited} title={foldersEdited ? "Save first: a read covers the saved folders" : undefined} onClick={async () => {
             setRescanning(true);
             const r = await rescan().finally(() => setRescanning(false));
             toast(`Folders read again. ${rescanMessage(r.change, r.errors, r.saveError)}`);
           }}>Read folders again</button>
-          <button className="btn ghost" disabled={!foldersEdited} onClick={() => setFolders(offered.folders)}>Undo changes</button>
-          <button className="btn primary" disabled={!foldersEdited} onClick={() => api.setSettings({ folders, seenFolders: offered.seen }).then(() => toast("Folders saved. Reading them now."), () => toast("Couldn't save the folders on this computer."))}>Save folders</button>
+          <button className="btn ghost" disabled={!foldersEdited} onClick={() => setEdit(null)}>Undo changes</button>
+          <button className="btn primary" disabled={!foldersEdited} onClick={() => api.setSettings({ folders, seenFolders: offered.seen }).then(() => { setEdit(null); toast("Folders saved. Reading them now."); }, () => toast("Couldn't save the folders on this computer."))}>Save folders</button>
         </div>
       </div></div>
 
@@ -278,8 +258,8 @@ export function SettingsView({ snap, toast, rescan, name, color }: { snap: AppSn
         {TOOL_IDS.map(tool)}
         <div className="srow">
           <div><div className="t">History</div><div className="d">
-            {snap.history.scanning ? `Reading ${snap.history.filesDone} of ${snap.history.filesTotal} files…` : snap.history.lastScanAt ? `${snap.records.length.toLocaleString()} model responses from ${snap.history.filesTotal} files. Checked for new usage every minute.` : "Not read yet."}
-            {snap.history.skippedLines > 0 && ` ${snap.history.skippedLines} unreadable lines skipped.`}
+            {snap.history.scanning ? `Reading ${fmtCount(snap.history.filesDone)} of ${fmtCount(snap.history.filesTotal)} files…` : snap.history.lastScanAt ? `${fmtCount(snap.records.length)} model responses from ${fmtCount(snap.history.filesTotal)} files. Checked for new usage every minute.` : "Not read yet."}
+            {snap.history.skippedLines > 0 && ` ${fmtCount(snap.history.skippedLines)} unreadable lines skipped.`}
             {snap.history.errors.length > 0 && ` Some files could not be read: ${snap.history.errors[0]}`}
           </div></div>
           <button className="btn" disabled={rescanning} onClick={async () => {
@@ -343,9 +323,13 @@ export function SettingsView({ snap, toast, rescan, name, color }: { snap: AppSn
       <h2>Privacy</h2>
       <div className="card"><div className="srow col">
         <div><div className="t">What Toolstat reads and writes</div><div className="d">Only the folders ticked under Data. No AI calls, and your usage goes nowhere.</div></div>
-        <details className="more"><summary>The details</summary><div className="d">
-          Toolstat reads only the folders ticked under Data, where a tool you install later is added by itself, and asks the installed tools for their limits; the tools use their own sign-in and contact their own services to answer. To name and mark a project it also looks in the project's own folder for its icon and Git name, and it reads Grok's settings file. Toolstat itself never opens credential files, never edits the tools' settings, makes no AI calls and sends your usage nowhere. It downloads public prices from GitHub (LiteLLM), and at start and once a day asks GitHub whether a newer Toolstat is out; it installs one only when you press Update and only if Toolstat's own release key signed it. If you connect your own CLIProxyAPI hub, Toolstat holds the hub's management key, encrypted, and asks the hub only for its account list and each account's usage page: never a model call, and never an account's sign-in. Toolstat writes a running log (timings, checks, errors) and keeps crash dumps on this computer. Its own files are in your user data folder (<code>%APPDATA%\Toolstat</code> on Windows, <code>~/Library/Application Support/Toolstat</code> on Mac, <code>~/.config/Toolstat</code> on Linux).
-        </div></details>
+        <details className="more"><summary>The details</summary><ul className="d">
+          <li>It reads the history folders ticked under Data; a tool you install later is ticked there by itself. In a project's own folder it looks only for its icon and Git name. It also reads Grok's settings file.</li>
+          <li>It asks the installed tools for their limits. They answer with their own sign-in, from their own services. Toolstat never opens a sign-in file, never changes a tool's settings and calls no model.</li>
+          <li>It downloads public prices from GitHub (LiteLLM). At start and once a day it asks GitHub whether a newer Toolstat is out, and installs one only when you press Update and Toolstat's release key signed it.</li>
+          <li>If you connect a CLIProxyAPI hub, it keeps the hub's management key encrypted on this computer and asks the hub for its account list and each account's usage page, nothing else.</li>
+          <li>It keeps its settings, a copy of the figures it read, and a log of timings, checks and errors on this computer. Open logs folder, above, shows where.</li>
+        </ul></details>
       </div></div>
       <p className="faint" style={{ fontSize: 12.5, marginTop: 20 }}>Toolstat {snap.appVersion} · free software under the AGPL-3.0-only licence, <a href="https://github.com/MoAndTheMonkeys/toolstat" target="_blank" rel="noreferrer">source code</a> · not made by the companies whose tools it reads</p>
     </>,
