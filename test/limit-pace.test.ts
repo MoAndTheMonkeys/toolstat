@@ -154,6 +154,13 @@ describe("limit history", () => {
     h.record(status(T0 + H, 40, { account: "b" }), T0 + H);
     expect(paceIn(h, status(T0 + H, 40, { account: "b" }))).toBeUndefined();
   });
+  it("a clock corrected by a day lets the new window build its own pace", () => {
+    const h = new LimitHistory(new JsonStore(tmp()));
+    h.record(status(T0 + 24 * H, 80, {}, RESET + 24 * H), T0 + 24 * H);
+    h.record(status(T0, 10), T0);
+    h.record(status(T0 + H, 30), T0 + H);
+    expect(paceIn(h, status(T0 + H, 30))).toMatchObject({ perHour: 20, since: T0 });
+  });
 
   it("times a reading by the tool's own time, so a kept Muse reading read again does not move the pace", () => {
     const h = new LimitHistory(new JsonStore(tmp()));
