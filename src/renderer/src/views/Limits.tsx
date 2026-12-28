@@ -88,14 +88,15 @@ export function ToolLimits({ snap, id, source, account, now, compact, refresh }:
   const st = snap.limits[source];
   const name = account ? `${TOOL_NAMES[id]} (${account})` : TOOL_NAMES[id];
   const good = st.lastGood, last = st.lastAttempt;
-  const newer = last && good && last.observedAt > good.observedAt ? last.state : null;
-  const failedSinceGood = !!newer && newer.kind !== "rows";
+  // The last check is never older than the last good one; their times can say otherwise after the clock was set back.
+  const newer = last && good && last.state.kind !== "rows" ? last.state : null;
+  const failedSinceGood = !!newer;
   const pending = newer?.kind === "no-limits" && newer.transient ? newer.detail : null;
   // Muse's service answers empty between sessions; a reading with a window still running stays good.
   const between = !!pending && good?.state.kind === "rows" && good.state.windows.some((w) => w.resetsAt != null && w.resetsAt > now);
   // Checks are at most an hour apart, or one interval when that is longer: twice that means they have not been landing.
   const stale = good ? now - good.observedAt > 2 * Math.max(60, snap.settings.limitIntervalMin) * 60e3 : false;
-  const replaced = !!newer && newer.kind !== "error" && newer.kind !== "rows" && !pending;
+  const replaced = !!newer && newer.kind !== "error" && !pending;
   const hidden = snap.settings.hiddenLimits ?? [];
   const windows = good?.state.kind === "rows" && !replaced ? good.state.windows.filter((w) => !limitHidden(hidden, source, w.id)) : [];
   const shown = good && !replaced;

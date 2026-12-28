@@ -226,3 +226,9 @@ it('counts a window as reset only when the reading predates its reset', () => {
   expect(resetSinceRead(win({ resetsAt: NOW + 60e3 }), NOW - 120e3, NOW)).toBe(false);
   expect(resetSinceRead(win({ resetsAt: null }), NOW - 120e3, NOW)).toBe(false);
 });
+
+it('still says that the latest check failed after the clock was set back', () => {
+  const html = card('claude', session, reading('claude', { kind: 'error', detail: 'Offline.' }, 86400e3), () => {});
+  expect(said(html)).toMatch(/^Couldn't read\. Offline\./);
+  expect(html).toContain('lwarn');
+});

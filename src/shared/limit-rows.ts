@@ -15,16 +15,17 @@ function accountOf(st: ToolLimitStatus | undefined): string | undefined {
   return last ? last.account ?? (last.state.kind === "error" ? st?.lastGood?.account : undefined) : st?.lastGood?.account;
 }
 
-/** For each sign-in on this computer that is the same account as an earlier one of its tool, the earlier one's name. It repeats that account's limits, so it is not drawn. */
+/** For each sign-in on this computer whose account is drawn under another sign-in of its tool, that one's name. The first whose latest check answered is drawn, so a failing one never hides a good reading. */
 export function sameAccount(snap: Pick<AppSnapshot, "limits" | "toolAccounts">): Map<LimitSourceId, string> {
   const out = new Map<LimitSourceId, string>();
-  const first = new Map<string, string>();
+  const groups = new Map<string, AppSnapshot["toolAccounts"]>();
   for (const a of snap.toolAccounts) {
-    const hash = accountOf(snap.limits[a.source]);
-    if (!hash) continue;
-    const id = `${a.tool}|${hash}`, earlier = first.get(id);
-    if (earlier) out.set(a.source, earlier);
-    else first.set(id, a.name);
+    const hash = accountOf(snap.limits[a.source]), id = `${a.tool}|${hash}`;
+    if (hash) groups.set(id, [...(groups.get(id) ?? []), a]);
+  }
+  for (const group of groups.values()) {
+    const drawn = group.find((a) => snap.limits[a.source].lastAttempt?.state.kind === "rows") ?? group[0];
+    for (const a of group) if (a !== drawn) out.set(a.source, drawn.name);
   }
   return out;
 }

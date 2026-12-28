@@ -297,3 +297,12 @@ it("one account read from two Codex folders is shown once, and never matched wit
   expect([...sameAccount(snap)]).toEqual([["codex@/h/.codex-second", "Main"]]);
   expect(limitLines(snap).map((l) => l.source)).toEqual(["claude", "codex"]);
 });
+
+it("draws one account's good reading when the check of its other folder failed", () => {
+  const main = "claude" as LimitSourceId, other = "claude@/h/.claude-second" as LimitSourceId, snap = snapWith("aaaa");
+  snap.limits[main].lastAttempt = { ...reading("aaaa"), state: { kind: "error", detail: "offline" }, observedAt: 1 };
+  expect(limitLines(snap, "claude").map((l) => l.source)).toEqual([other]);
+  expect([...sameAccount(snap)]).toEqual([[main, "Second"]]);
+  snap.limits[other].lastAttempt = { ...reading("aaaa"), state: { kind: "error", detail: "offline" }, observedAt: 1 };
+  expect(limitLines(snap, "claude").map((l) => l.source)).toEqual([main]);
+});
