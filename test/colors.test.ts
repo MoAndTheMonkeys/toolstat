@@ -32,6 +32,10 @@ describe("fixed colours", () => {
     }
   });
 
+  it("knows a maker's model by its maker's name before a line another maker also uses", () => {
+    expect(["gpt-5.3-codex-spark", "muse-spark-1.3", "claude-opus-5-5", "sonnet"].map((m) => familyOf(m))).toEqual(["codex", "muse", "claude", "claude"]);
+  });
+
   it("applies overrides: a provider recolours its models, a model override wins", () => {
     const o = { "family:claude": "#ff0000" };
     expect(familyColor("claude", o)).toBe("#ff0000");

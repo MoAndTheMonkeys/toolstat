@@ -33,8 +33,8 @@ export type ColorOverrides = Record<string, string>;
 
 /** A model's family from its name; only a name no rule knows takes the family of the tool that ran it. */
 export function familyOf(model: string, tool?: ToolId): Family {
-  const k = KNOWN.find(([, re]) => re.test(model));
-  const byName: Family = k?.[0] ?? TOOL_IDS.find((t) => TOOLS[t].family?.test(model)) ?? "unknown";
+  // The maker's name first: "gpt-5.3-codex-spark" is OpenAI's, though Spark is a line of Meta's.
+  const byName: Family = TOOL_IDS.find((t) => TOOLS[t].family?.test(model)) ?? KNOWN.find(([, re]) => re.test(model))?.[0] ?? "unknown";
   return byName === "unknown" && tool ? tool : byName;
 }
 
