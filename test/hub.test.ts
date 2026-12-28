@@ -245,6 +245,16 @@ describe("a hub that doesn't answer at start", () => {
 });
 
 describe("hub failures, in plain words and without the key", () => {
+  it("a hub that stalls partway through the body reports a timeout, not bad JSON", async () => {
+    const timer = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(timer.signal);
+    try {
+      const f: HubFetch = async () => new Response(new ReadableStream({
+        pull(c) { timer.abort(); c.error(timer.signal.reason); },
+      }));
+      await expect(listHubAccounts(HUB, f)).rejects.toThrow(/15 seconds/);
+    } finally { timeout.mockRestore(); }
+  });
   it("stops a huge streamed account list without reading it to the end", async () => {
     let stopped = false, chunks = 0;
     const chunk = new Uint8Array(1024 * 1024).fill(32);

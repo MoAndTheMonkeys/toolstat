@@ -146,6 +146,7 @@ export async function hubCall(hub: Hub, path: string, body: unknown, f: HubFetch
     return JSON.parse(new TextDecoder().decode(Buffer.concat(chunks, bytes)));
   } catch (e) {
     if (e instanceof HubError) throw e;
+    if (timeout.aborted) throw new HubError(`The hub didn't finish its reply within ${TIMEOUT_MS / 1000} seconds.`);
     throw new HubError("The hub's reply wasn't in the expected form.");
   }
 }
