@@ -22,7 +22,7 @@ const SOURCES = [
   { to: "linux-appimage-starter/type2-runtime-20251108.tar.gz", sha256: "f5fec23be76e50e2445ed2d018bac49b367490fc483c62c4637e99ec705d27ba", url: "https://github.com/AppImage/type2-runtime/archive/dd6cebedcbddde9c82f89b011e8e1d40b6e43868.tar.gz" },
   { to: "linux-appimage-starter/squashfuse-0.5.2.tar.gz", sha256: "db0238c5981dabbd80ee09ae15387f390091668ca060a7bc38047912491443d3", url: "https://github.com/vasi/squashfuse/archive/0.5.2.tar.gz" },
   { to: "linux-appimage-starter/musl-1.2.5.tar.gz", sha256: "a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4", url: "https://musl.libc.org/releases/musl-1.2.5.tar.gz" },
-  { to: "linux-appimage-starter/zlib-1.3.1.tar.gz", sha256: "9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23", url: "https://zlib.net/fossils/zlib-1.3.1.tar.gz" },
+  { to: "linux-appimage-starter/zlib-1.3.1.tar.gz", sha256: "9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23", url: "https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz" },
   { to: "linux-appimage-starter/zstd-1.5.6.tar.gz", sha256: "30f35f71c1203369dc979ecde0400ffea93c27391bfd2ac5a9715d2173d92ff7", url: "https://github.com/facebook/zstd/archive/v1.5.6.tar.gz" },
   { to: "linux-appimage-starter/mimalloc-2.1.7.tar.gz", sha256: "0eed39319f139afde8515010ff59baf24de9e47ea316a315398e8027d198202d", url: "https://github.com/microsoft/mimalloc/archive/v2.1.7/mimalloc-2.1.7.tar.gz" },
   // How Alpine 3.21 built those four on the day the starter was made, with its patches.
