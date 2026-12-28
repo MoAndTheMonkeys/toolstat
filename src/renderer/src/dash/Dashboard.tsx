@@ -355,15 +355,16 @@ function LimitsBody({ p, tool }: { p: DashProps; tool: LimitToolId | null }) {
 
 type Selection = ReturnType<typeof selectShared>;
 function Chart({ e, p, pick, scope, range, sel }: { e: DashElement; p: DashProps; pick: Pick; scope: Scope; range: DashRange; sel: Selection }) {
-  // A previous period is comparable only when every tool in the selection has history from its start.
-  const starts = (Object.entries(p.snap.history.earliest) as [ToolId, number | null][]).filter(([t, at]) => at != null && (!scope.tools.length || scope.tools.includes(t)));
+  const prev = e.kind === "kpis" || e.kind === "number" ? sel.prev : null, all = e.kind === "duel" ? p.records : null;
+  // A previous period is comparable only when every tool with usage in the selection has history from its start.
+  const held = useMemo(() => { const t = new Set<ToolId>(); if (prev) for (const list of [sel.cur, prev]) for (const r of list) t.add(r.tool); return t; }, [sel.cur, prev]);
+  const starts = (Object.entries(p.snap.history.earliest) as [ToolId, number | null][]).filter(([t, at]) => at != null && held.has(t));
   const late = starts.filter(([, at]) => at! > sel.P.prevStart).sort((a, b) => b[1]! - a[1]!)[0];
   const comparable = p.snap.history.complete && !late;
   const why = !p.snap.history.complete ? "Still reading history" : late ? `${TOOL_NAMES[late[0]]} history starts ${fmtDayShort(late[1]!)}` : "";
 
   // A period's buckets change when its start or their number does, so the clock alone draws nothing again. Only the
   // duel looks past its period, for each model's first day.
-  const prev = e.kind === "kpis" || e.kind === "number" ? sel.prev : null, all = e.kind === "duel" ? p.records : null;
   const draw = useMemo(() => chart(e, sel, scope, range, p.records, p.now, p.price, comparable, why), [e, sel.cur, prev, sel.P.start, sel.P.buckets.length, scope, range, all, p.price, comparable, why]);
   return useMemo(() => draw({ g: e.group, name: p.name, color: p.color, pick, hide: e.hideNames }), [draw, e, p.name, p.color, pick]);
 }

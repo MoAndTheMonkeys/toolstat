@@ -35,3 +35,12 @@ describe("cost change from the period before", () => {
     expect(await text("number", [...many(50, 9, "opus"), ...many(50, 9.2, "new-model"), ...many(100, 2, "opus"), ...many(95, 3, "new-model")], { extra: { measure: "cost" } })).toContain("↑ 100% vs previous");
   });
 });
+
+describe("a selection", () => {
+  const records = [rec(1, "opus"), rec(9, "opus"), rec(1, "sol", "codex")], earliest = { claude: NOW - 90 * DAY, codex: NOW - 1 * DAY };
+  it("is compared when the tools it holds have their history, whatever another tool has", async () => {
+    expect(await text("kpis", records, { earliest })).toContain("No comparison · Codex history starts Oct 19");
+    expect(await text("kpis", records, { earliest, scope: { models: ["opus"] } })).not.toContain("Codex");
+    expect(await text("kpis", records, { earliest, scope: { models: ["sol"] } })).toContain("No comparison · Codex history starts Oct 19");
+  });
+});
