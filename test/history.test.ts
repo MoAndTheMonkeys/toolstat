@@ -137,6 +137,23 @@ describe("Codex reader", () => {
     expect(recs.every((r) => r.model === "gpt-6-astra" && r.cacheWrite === null)).toBe(true);
   });
 
+  it("keeps valid counts until a usable Codex usage record replaces them", async () => {
+    const root = tmp(), path = join(root, "codex/rollout-counts.jsonl"), db = new HistoryDb();
+    mkdirSync(dirname(path));
+    const count = (last: object) => codexLine("event_msg", { type: "token_count", info: { total_token_usage: cu(100, 0, 10), last_token_usage: last } });
+    writeFileSync(path, count({}) + "\n" + count(cu(100, 0, 10)) + "\n");
+    await scan(sourcesFor(root), db);
+    expect(mergedRecords(db)).toMatchObject([{ input: 100, output: 10 }]);
+    appendFileSync(path, codexLine("token_usage_record", { usage: {} }) + "\n");
+    await scan(sourcesFor(root), db);
+    expect(mergedRecords(db)).toMatchObject([{ input: 100, output: 10 }]);
+    expect(skippedLines(db)).toBe(2);
+    appendFileSync(path, codexLine("token_usage_record", { usage: cu(100, 50, 10) }) + "\n");
+    await scan(sourcesFor(root), db);
+    expect(mergedRecords(db)).toMatchObject([{ input: 50, cacheRead: 50, output: 10 }]);
+    db.close();
+  });
+
   describe("forked sessions", () => {
     const at = (m: number) => `2026-10-18T10:${String(m).padStart(2, "0")}:00.000Z`;
     const tc = (total: number, last: number, m: number, out = 0) => codexLine("event_msg", { type: "token_count", info: { total_token_usage: cu(total, 0, 0), last_token_usage: cu(last - out, 0, out) } }, at(m));

@@ -162,7 +162,7 @@ export interface CodexState {
   sessionId: string | null;
   /** The conversation a fork or subagent belongs to (`session_id` of the first header), shared by every copy of its turns. */
   rootId: string | null;
-  /** Seen token_usage_record lines; when present, token_count events are not used. */
+  /** Seen a usable token_usage_record; when present, token_count events are not used. */
   hasUsageRecords: boolean;
   /** Last cumulative total from token_count, to skip repeats in the fallback path. */
   lastCumulative: number | null;
@@ -213,9 +213,9 @@ export function parseCodexLine(line: string, s: CodexState, c: ParseCounters): K
   }
   const ts = time(d.timestamp);
   if (d.type === "token_usage_record") {
-    s.hasUsageRecords = true;
     const usage = codexUsage(p.usage);
     if (ts == null || !usage) return incomplete(c);
+    s.hasUsageRecords = true;
     const turn = str(p.turn_id) ? s.turns[p.turn_id] : undefined;
     return {
       turnId: str(p.turn_id) ?? undefined,
@@ -232,9 +232,9 @@ export function parseCodexLine(line: string, s: CodexState, c: ParseCounters): K
     if (s.hasUsageRecords || !p.info) return null;
     const cum = num(p.info.total_token_usage?.total_tokens);
     if (cum != null && cum === s.lastCumulative) return null; // repeated report, no new usage
-    s.lastCumulative = cum;
     const usage = codexUsage(p.info.last_token_usage);
     if (ts == null || !usage) return incomplete(c);
+    s.lastCumulative = cum;
     s.fallbackSeq++;
     return {
       // A fork copies its parent's turns with new stamps but the same counts: the conversation, running total and the turn's own counts name a turn in every copy.
