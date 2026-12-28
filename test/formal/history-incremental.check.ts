@@ -93,6 +93,16 @@ const GROUPS: Record<string, Record<string, Script>> = {
       codex("turn_context", { turn_id: "t2", model: "gpt-6-luna", cwd: "F:\\Code\\proj-d" }),
     ] },
   },
+  "Codex forks": {
+    original: { tool: "codex", rel: "codex/rollout-original.jsonl", lines: [
+      codex("session_meta", { id: "original", cwd: "/work/books" }),
+      codex("event_msg", { type: "token_count", info: { total_token_usage: cu(1100, 1000, 1010), last_token_usage: cu(1100, 1000, 1010) } }),
+    ] },
+    fork: { tool: "codex", rel: "codex/rollout-fork.jsonl", lines: [
+      codex("session_meta", { id: "child", session_id: "original", forked_from_id: "original", cwd: "/work/music" }, "2026-10-19T10:00:00Z"),
+      codex("event_msg", { type: "token_count", info: { total_token_usage: cu(1100, 1000, 1010), last_token_usage: cu(1100, 1000, 1010) } }, "2026-10-19T10:00:00Z"),
+    ] },
+  },
   // Claude Code files sessions under projects/<start folder encoded>/ and a session's subagents in a folder below it.
   "Claude Code session folders": {
     claudeMain: { tool: "claude", rel: "claude/projects/f--code-proj-e/s9.jsonl", lines: [claude("msg_7", "req_7", 1007, "F:\\Code\\proj-e"), claude("msg_8", "req_8", 1008, "F:\\Code\\proj-e\\sub")] },

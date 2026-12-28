@@ -34,7 +34,7 @@ const sameRecord = (a: UsageRecord, b: UsageRecord) => FIELDS.every((f) => a[f] 
 /** A record as the page has it. */
 const plain = ({ key: _key, turnId: _turn, copied: _copied, ...r }: KeyedRecord): UsageRecord => r;
 
-/** Claude writes a response once per content block and Pi's forks copy theirs: the fullest copy counts. Other tools' first copy does. */
+/** Claude writes a response once per content block and Pi's forks copy theirs: the fullest copy counts. */
 const byFullest = (tool: ToolId) => tool === "claude" || tool === "pi";
 
 export const noEarliest = () => Object.fromEntries(TOOL_IDS.map((t) => [t, null])) as Record<ToolId, number | null>;
@@ -269,6 +269,8 @@ export class HistoryDb {
       const r = this.resolve(c.path, c.r);
       if (!best) best = r;
       else if (byFullest(r.tool)) best = preferCopy(best, r);
+      // A Codex fork can stamp a replay with the fork's date and workspace.
+      else if (r.tool === "codex" && r.ts < best.ts) best = r;
     }
     return best && plain(best);
   }

@@ -181,6 +181,23 @@ describe("Codex reader", () => {
       })).toEqual({ responses: 3, tokens: 700 });
     });
 
+    it("keeps the original day and project when a later fork replays a count", async () => {
+      const root = tmp(), dir = join(root, "codex"), db = new HistoryDb();
+      mkdirSync(dir);
+      const parent = join(dir, "rollout-root.jsonl"), child = join(dir, "rollout-child.jsonl");
+      writeFileSync(child, [meta("child", 5, "root"), tc(100, 100, 5)].join("\n") + "\n");
+      await scan(sourcesFor(root), db);
+      db.change();
+      const yesterday = "2026-10-17T23:55:00Z";
+      writeFileSync(parent, [meta("root", 0), codexLine("turn_context", { model: "original", cwd: "/work/books" }), tc(100, 100, 1).replace(at(1), yesterday)].join("\n") + "\n");
+      utimesSync(parent, 1700000000, 1700000000);
+      await scan(sourcesFor(root), db);
+      const original = { ts: Date.parse(yesterday), model: "original", project: "/work/books" };
+      expect(db.change().changed.map(([, r]) => r)).toMatchObject([original]);
+      expect(mergedRecords((await scan(sourcesFor(root), new HistoryDb())).cache)).toMatchObject([original]);
+      db.close();
+    });
+
     it("keep a fork's own turn that reaches the same running total as its parent's", async () => {
       expect(await read({
         "rollout-root.jsonl": [meta("root", 0), tc(100, 100, 1), tc(300, 200, 3)],
