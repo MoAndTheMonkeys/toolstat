@@ -122,6 +122,11 @@ describe("hub usage pages read as the direct route's windows", () => {
 });
 
 describe("hub account list", () => {
+  it("rejects two different accounts at one index instead of showing the first one's readings twice", async () => {
+    const files = ["a", "b"].map((id) => ({ id, provider: "claude", auth_index: "same" }));
+    const { f } = fakeHub(() => ({ status: 200, json: { files } }));
+    await expect(listHubAccounts(HUB, f)).rejects.toThrow(/same index/);
+  });
   it("lists every switched-on account but Meta's, named by label", async () => {
     const files = fixture("accounts.json");
     files.files.push({ ...files.files[1], id: "off@example.com", auth_index: "off-1", disabled: true });

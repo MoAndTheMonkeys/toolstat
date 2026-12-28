@@ -154,11 +154,14 @@ export async function hubCall(hub: Hub, path: string, body: unknown, f: HubFetch
 export async function listHubAccounts(hub: Hub, f?: HubFetch): Promise<HubEntry[]> {
   const body = await hubCall(hub, "auth-files", undefined, f);
   if (!isObj(body) || !Array.isArray(body.files)) throw new HubError("The hub's account list wasn't in the expected form.");
+  const indices = new Set<string>();
   return body.files.flatMap((a): HubEntry[] => {
     // `status` is not checked: it can say "disabled" for an account that still reads.
     const tool = isObj(a) && a.disabled !== true ? PROVIDER.get(a.provider) : undefined;
     // The index names the account on disk, where an email never goes; the hub's own id is the sign-in's file name.
     if (!tool || !text(a.id) || typeof a.auth_index !== "string" || !AUTH_INDEX.test(a.auth_index)) return [];
+    if (indices.has(a.auth_index)) throw new HubError("The hub listed two accounts with the same index. Check the accounts on the hub.");
+    indices.add(a.auth_index);
     const email = text(a.email), chatgptAccountId = text(a.id_token?.chatgpt_account_id), projectId = text(a.project_id);
     return [{ source: `hub:${tool}:${a.auth_index}`, tool, name: text(a.label) ?? email ?? a.id, authIndex: a.auth_index, ...(email ? { email } : {}), ...(chatgptAccountId ? { chatgptAccountId } : {}), ...(projectId ? { projectId } : {}) }];
   });
