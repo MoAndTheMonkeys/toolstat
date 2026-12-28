@@ -2,7 +2,7 @@
 // from where the last read stopped, and only complete lines are consumed.
 import { createHash, type Hash } from "node:crypto";
 import { createReadStream, lstatSync, promises as fsp, readdirSync, readFileSync, realpathSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { DB_TOOLS, TOOL_NAMES, type DbError, type ToolId } from "@shared/types";
 import type { HistoryDb } from "./db";
 import {
@@ -99,10 +99,10 @@ const LIST_AT_ONCE = 16;
 type Listed = { path: string; size: number; mtimeMs: number; ino: number };
 
 /** Recursively list matching files with their stat, in depth-first directory order. Missing folders are an empty list. */
-export async function listFiles(src: Source): Promise<Listed[]> {
+export async function listFiles(src: Source, onFailure?: (path: string, e: unknown) => void): Promise<Listed[]> {
   if (src.db) {
     const path = join(src.dir, src.db);
-    try { return [{ path, ...(await statPath(path, src.tool)) }]; } catch { return []; /* no database yet */ }
+    try { return [{ path, ...(await statPath(path, src.tool)) }]; } catch (e) { onFailure?.(path, e); return []; }
   }
   let active = 0;
   const waiting: (() => void)[] = [];
@@ -116,7 +116,8 @@ export async function listFiles(src: Source): Promise<Listed[]> {
     let entries;
     try {
       entries = await limited(() => fsp.readdir(dir, { withFileTypes: true }));
-    } catch {
+    } catch (e) {
+      onFailure?.(dir, e);
       return [];
     }
     const found = await Promise.all(entries.map(async (e): Promise<Listed[]> => {
@@ -125,8 +126,9 @@ export async function listFiles(src: Source): Promise<Listed[]> {
       if (!e.isFile() || !src.match(e.name)) return [];
       try {
         return [{ path: p, ...(await limited(() => statPath(p, src.tool))) }];
-      } catch {
-        return []; // vanished between readdir and stat
+      } catch (err) {
+        onFailure?.(p, err);
+        return [];
       }
     }));
     return found.flat();
@@ -204,12 +206,18 @@ export async function scan(
   const errors: string[] = [];
   const listed: { path: string; size: number; mtimeMs: number; ino: number; tool: ToolId }[] = [];
   const allowed = (path: string, tool: ToolId) => sources.some((s) => s.tool === tool && inside(path, s.dir));
+  const unread = new Set<string>();
+  const failed = (path: string, tool: ToolId, e: unknown) => {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return;
+    unread.add(`${tool}|${resolve(path)}`);
+    errors.push(`${TOOL_NAMES[tool]} ${DB_TOOLS.has(tool) ? "database" : "folder"}: ${fileFailure(e)}`);
+  };
   // A live read checks only the files the watcher saw grow; a full read lists every allowed folder.
   if (opts.paths) for (const p of opts.paths) {
     if (!allowed(p.path, p.tool)) continue; // a watcher can finish its stat after the folder was unticked
-    try { listed.push({ path: p.path, ...(await statPath(p.path, p.tool)), tool: p.tool }); } catch { /* gone: the next full read keeps its usage as deleted */ }
+    try { listed.push({ path: p.path, ...(await statPath(p.path, p.tool)), tool: p.tool }); } catch (e) { failed(p.path, p.tool, e); }
   }
-  else for (const src of sources) for (const f of await listFiles(src)) listed.push({ ...f, tool: src.tool });
+  else for (const src of sources) for (const f of await listFiles(src, (path, e) => failed(path, src.tool, e))) listed.push({ ...f, tool: src.tool });
   listed.sort((a, b) => b.mtimeMs - a.mtimeMs);
   let changed = false;
   const seen = new Set<string>();
@@ -314,6 +322,12 @@ export async function scan(
     running.delete(p);
     const moved = cache.files[p].tool === "codex" && codexNames.has(basename(p));
     if (!moved && allowed(p, cache.files[p].tool)) {
+      // A failure to list a folder tells us nothing about which of its files still exist.
+      if (unread.size) {
+        let at = resolve(p);
+        while (!unread.has(`${cache.files[p].tool}|${at}`) && dirname(at) !== at) at = dirname(at);
+        if (unread.has(`${cache.files[p].tool}|${at}`)) continue;
+      }
       if (!cache.files[p].gone) { cache.set(p, { ...cache.files[p], gone: true }); changed = true; }
     } else {
       // A folder the user no longer allows: its usage leaves with it.
