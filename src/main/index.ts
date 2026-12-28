@@ -111,7 +111,7 @@ if (settings.folders) {
 }
 settings.hubUrl = parseHubUrl(settings.hubUrl);
 // Saved views from 0.2 stay in views.json untouched (a rollback can still read them); 0.3 uses dashboards.
-let dashboards: Dashboard[] = loadDashboards(store.read<unknown>("dashboards.json", []));
+let dashboards: Dashboard[] = loadDashboards(store.read<unknown[]>("dashboards.json", [], Array.isArray));
 // The newest dashboards write, awaited before quitting so the last change is on disk.
 let dashWrite: Promise<unknown> = Promise.resolve();
 
