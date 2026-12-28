@@ -552,6 +552,14 @@ app.on("before-quit", (e) => {
   history.close();
   void quitWhenSettled([poller.stop(), dashWrite, store.flush(2000)], () => app.quit());
 });
+// Asked to end with its window open, the page sends its last change only as the window closes, after the wait above.
+let landed = false;
+app.on("will-quit", (e) => {
+  if (landed) return;
+  e.preventDefault();
+  landed = true;
+  void quitWhenSettled([store.flush(5000)], () => app.quit()); // a busy disk took over 3 s for one write; no window is left to hold up
+});
 // A Mac app stays in the Dock when its window closes; clicking the Dock icon opens it again.
 app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
 app.on("activate", () => { if (!win && app.isReady() && !quitting) createWindow(); });

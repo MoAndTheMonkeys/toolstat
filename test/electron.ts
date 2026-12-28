@@ -15,6 +15,8 @@ let quit: () => void = () => {};
 export const ask = <T>(channel: string, ...a: unknown[]) => handlers.get(channel)!({}, ...a) as Promise<T>;
 export const quitApp = () => new Promise<void>((done) => { quit = done; appEvents.get("before-quit")!({ preventDefault() {} }); });
 
+/** The last step of ending, with every window closed: resolves once the app may end, with whether it held that back. */
+export const willQuit = () => new Promise<boolean>((done) => { let held = false; quit = () => done(held); appEvents.get("will-quit")?.({ preventDefault() { held = true; } }); if (!held) done(false); });
 /** What the system tells the app, such as a second start. */
 export const appEvent = (e: string) => appEvents.get(e)!({ preventDefault: on });
 /** Each time the app asked to be opened again after it ends. */
