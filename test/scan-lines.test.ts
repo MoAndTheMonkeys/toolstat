@@ -18,6 +18,20 @@ const tmp = () => { const d = mkdtempSync(join(tmpdir(), "toolstat-lines-")); di
 afterEach(() => { for (const d of dirs) rmSync(d, { recursive: true, force: true }); dirs = []; });
 const src = (dir: string): Source[] => [{ tool: "claude", dir, match: (n) => n.endsWith(".jsonl") }];
 
+it("reads the first reply after a UTF-8 BOM and resumes across a split character and CRLF", async () => {
+  const d = tmp(), f = join(d, "s.jsonl"), db = new HistoryDb();
+  const bytes = Buffer.from("\uFEFF" + line("one", 4).replace("proj", "📚").replace("\n", "\r\n"));
+  const cut = bytes.indexOf("📚") + 2;
+  writeFileSync(f, bytes.subarray(0, cut));
+  await scan(src(d), db);
+  expect(db.files[f].offset).toBe(0);
+  writeFileSync(f, bytes.subarray(cut), { flag: "a" });
+  await scan(src(d), db);
+  expect(mergedRecords(db)).toMatchObject([{ project: "/home/u/📚", output: 4 }]);
+  expect(db.files[f]).toMatchObject({ offset: bytes.length, skipped: 0 });
+  db.close();
+});
+
 describe("long lines", () => {
   it("a 20 MB single line reads as one record", async () => {
     const d = tmp();

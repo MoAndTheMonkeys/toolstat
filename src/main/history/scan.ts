@@ -28,7 +28,7 @@ import { DB_FILE, dbFailure, missingName, readDb } from "./sqlite";
 export const RETRY_FAILED_MS = 10 * 60_000;
 
 /** Bump when parsing rules change so cached results are rebuilt. */
-export const READER_VERSION = 16;
+export const READER_VERSION = 17;
 
 export interface FileEntry {
   tool: ToolId;
@@ -149,7 +149,9 @@ export async function readLines(path: string, start: number, onLine: (line: stri
           if (nl < 0) break;
           const line = pending.length ? Buffer.concat([...pending, buf.subarray(from, nl + 1)]) : buf.subarray(from, nl + 1);
           pending = [];
-          if (line.length > 1) onLine(line.toString("utf8", 0, line.length - 1));
+          // Skip a UTF-8 BOM only for decoding. The offset and prefix hash still include its three bytes.
+          const bom = offset === 0 && line[0] === 0xef && line[1] === 0xbb && line[2] === 0xbf ? 3 : 0;
+          if (line.length > bom + 1) onLine(line.toString("utf8", bom, line.length - 1));
           onConsumed?.(line);
           offset += line.length;
           from = nl + 1;
