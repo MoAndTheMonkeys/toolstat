@@ -427,6 +427,10 @@ describe("Poller", () => {
 });
 
 describe("Muse limit check (fake muse usage --json)", () => {
+  it("reads a complete Muse reply even when the last line has no newline", async () => {
+    const f = withFake("cli-no-newline");
+    expect((await readMuseLimits(fake("muse"), f.cwd, 3000)).state.kind).toBe("rows");
+  });
   it("shows Muse's own reason when the account has no reading", async () => {
     const f = withFake("cli-empty");
     const r = await readMuseLimits(fake("muse"), f.cwd, 5000);
