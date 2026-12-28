@@ -65,11 +65,13 @@ function fromLab([L, a, b]: Lab): string | null {
 export const difference = (a: string, b: string) => { const x = lab(a), y = lab(b); return 100 * Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
 /** Two shades of one hue closer than this read as the same colour in a legend. */
 export const APART = 8;
+/** The grey of Other and of what has no name (--s7 in styles.css): no model of a greyish maker may look like it. */
+const GREY = { dark: "#596075", light: "#a4aab9" };
 
 /**
  * One shade per model in its provider's hue, given in the order they first appeared, so a new model never moves an old
  * one. A line's first model takes the fixed shade; its later versions take the most vivid step of the hue that stands
- * apart from every shade in use and every fixed one.
+ * apart from every shade in use and every fixed one. Once the hue has no step left, the nearest hue that has one.
  */
 export function modelShades(models: Iterable<readonly [string, Family]>, o: ColorOverrides, theme: "light" | "dark"): Map<string, string> {
   const out = new Map<string, string>(), used = new Map<Family, string[]>();
@@ -77,26 +79,35 @@ export function modelShades(models: Iterable<readonly [string, Family]>, o: Colo
     let taken = used.get(family);
     if (!taken) used.set(family, (taken = []));
     const own = o[`model:${model}`], line = lineShade(model, family, o), first = line && forTheme(line, theme);
-    const auto = first && !taken.includes(first) ? first : freeShade(family, taken, o, theme);
+    const auto = first && !taken.includes(first) ? first : freeShade(family, taken, [...used.values()].flat(), o, theme);
     // The automatic shade stays taken under a person's own colour, so recolouring one model moves no other.
     taken.push(auto);
     out.set(model, isHex(own) ? own : auto);
   }
   return out;
 }
-function freeShade(family: Family, taken: string[], o: ColorOverrides, theme: "light" | "dark"): string {
+function freeShade(family: Family, taken: string[], everyShade: string[], o: ColorOverrides, theme: "light" | "dark"): string {
   const base = familyColor(family, o), [, a, b] = lab(base);
-  const kept = [...taken, ...KNOWN.filter(([f]) => f === family).map(([, re, hex]) => forTheme(isHex(o[`family:${family}`]) ? lineShade(re.source, family, o)! : hex, theme))].map(lab);
+  const kept = [...(Math.hypot(a, b) < 0.06 ? [GREY[theme]] : []), ...taken, ...KNOWN.filter(([f]) => f === family).map(([, re, hex]) => forTheme(isHex(o[`family:${family}`]) ? lineShade(re.source, family, o)! : hex, theme))].map(lab);
   const [lo, hi] = theme === "dark" ? [0.48, 0.92] : [0.34, 0.78];
+  const gap = (hex: string, from: Lab[]) => { const x = lab(hex); return Math.min(...from.map((k) => 100 * Math.hypot(x[0] - k[0], x[1] - k[1], x[2] - k[2]))); };
   let best = base, far = -1;
-  for (const vivid of [1.1, 0.85, 0.55, 0.3]) {
+  const steps = (a: number, b: number, from: Lab[]) => {
     for (let L = lo; L <= hi; L += 0.04) {
-      const hex = fromLab([L, a * vivid, b * vivid]);
-      if (!hex) continue;
-      const x = lab(hex), d = Math.min(...kept.map((k) => 100 * Math.hypot(x[0] - k[0], x[1] - k[1], x[2] - k[2])));
-      if (d > far) { far = d; best = hex; }
+      const hex = fromLab([L, a, b]), d = hex ? gap(hex, from) : -1;
+      if (d > far) { far = d; best = hex!; }
     }
-    if (far >= APART) break;
+  };
+  for (const vivid of [1.1, 0.85, 0.55, 0.3]) { steps(a * vivid, b * vivid, kept); if (far >= APART) return best; }
+  if (far >= 0.75 * APART) return best;
+  // Another hue may be another maker's, so there it stands apart from every shade given and every maker's own colour.
+  const all = [...kept, ...everyShade.map(lab), ...[...KNOWN.map(([, , hex]) => hex), ...Object.values(FAMILY_BASE)].map((hex) => lab(forTheme(hex, theme)))];
+  far = gap(best, all);
+  const hue = Math.atan2(b, a), vivid = Math.max(0.12, Math.hypot(a, b));
+  for (const turn of [30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180]) for (const part of [1, 0.6]) {
+    const t = hue + (turn * Math.PI) / 180;
+    steps(vivid * part * Math.cos(t), vivid * part * Math.sin(t), all);
+    if (far >= APART) return best;
   }
   return best;
 }

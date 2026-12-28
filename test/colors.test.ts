@@ -32,6 +32,20 @@ describe("fixed colours", () => {
     }
   });
 
+  // What OpenCode, Pi, Hermes and Antigravity run: makers whose models have no colour of their own.
+  const OPEN = names("unknown", "deepseek-v4", "glm-5.1", "qwen3.5-coder", "minimax-m3", "gemini-3.1-pro", "mistral-large-3", "llama-5-maverick", "nemotron-4");
+  it.each(["dark", "light"] as const)("gives eight models of unknown makers eight colours to tell apart, none of them the grey of Other (%s)", (theme) => {
+    const shades = modelShades(OPEN, {}, theme), other = theme === "dark" ? "#596075" : "#a4aab9"; // --s7 in styles.css
+    expect(closest(shades), [...shades].join(" ")).toBeGreaterThanOrEqual(6);
+    for (const [m, c] of shades) expect(difference(c, other), `${m} ${c}`).toBeGreaterThanOrEqual(6);
+  });
+  it.each([["claude", "claude-opus-4-"], ["codex", "gpt-5."], ["grok", "grok-4."], ["unknown", "vendor-"]] as const)("never gives two of 60 %s models one colour", (family, stem) => {
+    for (const theme of ["dark", "light"] as const) {
+      const shades = modelShades(names(family, ...Array.from({ length: 60 }, (_, i) => `${stem}${i}`)), {}, theme);
+      expect(closest(shades), theme).toBeGreaterThan(2);
+    }
+  });
+
   it("knows a maker's model by its maker's name before a line another maker also uses", () => {
     expect(["gpt-5.3-codex-spark", "muse-spark-1.3", "claude-opus-5-5", "sonnet"].map((m) => familyOf(m))).toEqual(["codex", "muse", "claude", "claude"]);
   });
