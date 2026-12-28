@@ -14,5 +14,9 @@ export function noteText(models: { model: string; responses: number }[], name: (
 }
 
 export const unpricedOnly = (t: Totals) => t.responses > 0 && t.unpriced === t.responses;
-/** A cost change compares priced sums, so neither period may be wholly unpriced; an empty previous period still reads New. */
-export const costComparable = (cur: Totals, prev: Totals) => !unpricedOnly(cur) && !unpricedOnly(prev);
+const unpricedPart = (t: Totals) => t.unpriced / t.responses;
+/**
+ * A cost change compares priced sums, so neither period may be wholly unpriced, nor have a price for far more of its
+ * responses than the other: then the change is one of prices, not of use. An empty previous period still reads New.
+ */
+export const costComparable = (cur: Totals, prev: Totals) => !unpricedOnly(cur) && !unpricedOnly(prev) && (!cur.responses || !prev.responses || Math.abs(unpricedPart(cur) - unpricedPart(prev)) <= 0.1);
