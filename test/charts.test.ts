@@ -3,12 +3,13 @@ import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flow, parts, table } from "../src/shared/dashdata";
+import { period } from "../src/shared/query";
 import type { ModelPrice, UsageRecord } from "../src/shared/types";
 import { box } from "./sized";
 
 vi.mock("react", async (real) => (await import("./sized")).sized(await real()));
 (globalThis as any).window = { toolstat: {} };
-const { BarsChart, FlowChart, TableChart } = await import("../src/renderer/src/dash/charts");
+const { BarsChart, FlowChart, fmtMeasure, TableChart, TimeChart } = await import("../src/renderer/src/dash/charts");
 
 beforeEach(() => { process.env.TZ = "UTC"; box.w = 700; box.h = 250; });
 const PRICE: ModelPrice = { input: 1e-6, output: 2e-6, cacheRead: 1e-7, cacheWrite: 1e-6, cacheWrite1h: 2e-6 };
@@ -39,6 +40,21 @@ describe("a cost flow with models that have no price", () => {
   });
   it("names each of a few", () => {
     expect(flow([...priced, rec("unpriced1", "/p0", 5), rec("unpriced2", "/p0", 5)], "cost", price, 3).right.map((x) => x.key)).toEqual(["d", "c", "b", "__other", "unpriced1", "unpriced2"]);
+  });
+});
+
+describe("small amounts of money", () => {
+  const usd = (v: number) => fmtMeasure("cost", v);
+  it("a ranking of a few cents draws its longest bar as long as one of many dollars", () => {
+    const longest = (tokens: number) => Number(/<rect x="[\d.]+" y="[\d.]+" width="([\d.]+)"/.exec(html(createElement(BarsChart, { parts: parts([rec("m", "a", tokens), rec("m", "b", tokens / 2)], "project", "cost", price, 10), fmt: usd, look })))![1]);
+    expect(longest(20_000)).toBeCloseTo(longest(200e6), -1.5);
+  });
+  it.each([0.004, 0.02, 0.09, 0.9, 9, 1100])("the axis of a chart up to $%d names every line with its own amount", (max) => {
+    const P = period("7d", "day", Date.parse("2026-10-20T12:30:00Z")), out = html(createElement(TimeChart, { data: { P, range: "30d", keys: ["a"], vals: [[max, 0, 0, 0, 0, 0, 0]] }, fmt: usd, look, aria: "x" }));
+    const ticks = [...out.matchAll(/y1="([\d.]+)" y2="[\d.]+"><\/line><text class="tick"[^>]*>([^/]*)<\/text>/g)].map((m) => ({ y: Number(m[1]), v: Number(m[2].replace(/[$,]/g, "")) }));
+    expect(ticks.length).toBeGreaterThan(2);
+    const step = ticks[1].v - ticks[0].v, px = ticks[0].y - ticks[1].y;
+    for (const t of ticks) expect(t.v, JSON.stringify(ticks)).toBeCloseTo(((ticks[0].y - t.y) / px) * step, 9);
   });
 });
 

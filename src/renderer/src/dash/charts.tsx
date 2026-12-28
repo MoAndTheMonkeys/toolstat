@@ -59,8 +59,8 @@ function useTip() {
   return { show, hide: () => setTip(null), node };
 }
 
-/** An axis label without needless cents: $25.00 is $25. */
-const fmtAxis = (t: string) => t.replace(/\.00$/, "");
+/** An axis label: whole dollars without cents, and smaller steps in full, so no two lines read the same: $25, $2.50, $0.005. */
+const fmtAxis = (v: number, fmt: (v: number) => string) => { const t = fmt(v); return t.includes("$") ? `$${v.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 6 })}` : t; };
 
 const hourly = (range: DashRange) => range === "24h" || range === "7d" || range === "today" || range === "week";
 const bucketText = (P: Period, i: number, range: DashRange) => `${fmtDayShort(P.buckets[i].t)}${hourly(range) ? ` ${fmtClock(P.buckets[i].t)}` : ""}`;
@@ -175,7 +175,7 @@ export function TimeChart({ data, share, fmt, look, aria }: { data: TimeData; sh
           <svg width={w} height={H} onPointerMove={onMove} onPointerLeave={() => { setHover(null); tip.hide(); }} role="img" aria-label={aria}>
             {anyUn && hatch.defs}
             {hover != null && <rect className="hoverband" x={padL + hover * slot} y={y0} width={slot} height={plotH} />}
-            {ticks.map((t) => <g key={t}><line className={t ? "grid" : "axis"} x1={padL} x2={w - padR} y1={Y(t)} y2={Y(t)} /><text className="tick" x={padL - 5} y={Y(t) + 4} textAnchor="end">{share ? pct(t) : t ? fmtAxis(fmt(t)) : "0"}</text></g>)}
+            {ticks.map((t) => <g key={t}><line className={t ? "grid" : "axis"} x1={padL} x2={w - padR} y1={Y(t)} y2={Y(t)} /><text className="tick" x={padL - 5} y={Y(t) + 4} textAnchor="end">{share ? pct(t) : t ? fmtAxis(t, fmt) : "0"}</text></g>)}
             {D.at.map((_, b) => <g key={b}>{stack(D.vals, b, 1)}{D.down && stack(D.down, b, -1)}</g>)}
             {un.map((x, b) => (x ? <rect key={b} x={X(b) - Math.max(3, slot * 0.4)} y={y0 + plotH + 3} width={Math.max(6, slot * 0.8)} height={6} rx={1.5} fill={hatch.fill} /> : null))}
             {captions && <><text className="tick" x={padL} y={y0 - 6}>Read</text><text className="tick" x={padL} y={y0 + plotH + 12}>{`Written, on the same scale · peak ${fmt(low)}${read ? ` · ${ratio(written / read)} of read` : ""}`}</text></>}
@@ -414,7 +414,7 @@ export function BarsChart({ parts: top, more, whole, fmt, look, sub }: { parts: 
   // Rows that do not fit fold into Other, so none is cut in half; a `whole` chart has few rows and keeps them all.
   const parts = everything ?? (H > 0 && !whole ? foldParts(top, Math.max(1, Math.floor(H / 14))) : top);
   const named = top.filter((p) => p.key !== OTHER).length;
-  const max = Math.max(1, ...parts.map((p) => (p.key === OTHER ? 0 : p.value ?? 0)));
+  const max = Math.max(0, ...parts.map((p) => (p.key === OTHER ? 0 : p.value ?? 0))) || 1;
   const rows = parts.length + (everything ? 1 : 0), rowH = everything ? 26 : Math.min(44, H / Math.max(1, rows));
   const text = (p: Part) => cellText(p.value, p.unpriced, fmt);
   const label = (p: Part) => (p.key === OTHER && p.members ? `Other · ${p.members.toLocaleString()} more` : name(g, p.key));
