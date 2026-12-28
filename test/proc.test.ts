@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { childEnv, spawnJson } from "../src/main/limits/proc";
+import { run } from "../src/main/tools";
 import { alive, allGone } from "./processes";
 
 const taskkill = vi.hoisted(() => ({ failures: 0 }));
@@ -28,6 +29,16 @@ afterEach(async () => {
 });
 
 describe("stopping a tool ends every process it started", () => {
+  it("a version check that times out stops the shim, tool and grandchild", async () => {
+    const d = mkdtempSync(join(tmpdir(), "toolstat-proc-")), log = join(d, "version.txt");
+    dirs.push(d);
+    const result = await run(FAKE, ["--version"], { timeout: 1500, env: childEnv(FAKE, { FAKE_MODE: "hang", FAKE_LOG: log }) });
+    const [, tool, grandchild] = readFileSync(log, "utf8").match(/PID (\d+) GRANDCHILD (\d+)/)!.map(Number);
+    pids = [tool, grandchild];
+    expect(result).toBeNull();
+    await allGone(pids);
+  });
+
   it.each([
     ["a grandchild that ends with the tool", "rows", false],
     ["a grandchild that outlives the first kill", "outlive", false],
