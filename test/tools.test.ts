@@ -56,6 +56,12 @@ describe("finding a tool", () => {
     const at = win ? put(join(home, "roaming", "fnm", "node-versions", "v24.1.0", "installation"), "claude", "1.0.0") : put(join(home, ".nvm", "versions", "node", "v24.1.0", "bin"), "claude", "1.0.0");
     expect(locate("claude")).toEqual([at]);
   });
+  it.runIf(win)("finds a quoted Windows PATH entry with spaces, an ampersand and non-English letters", async () => {
+    const dir = join(home, "R&D équipe");
+    const path = put(dir, "kimi", "2.3.2");
+    setPath('"' + dir + '"');
+    expect(await findTool("kimi")).toMatchObject({ path, version: "2.3.2" });
+  });
 });
 
 describe("the person's own variables", () => {

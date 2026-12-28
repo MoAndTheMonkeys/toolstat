@@ -190,7 +190,7 @@ const binDirs = () => (win
 export const locate = (tool: ToolId): string[] => locateCommand(TOOLS[tool].command, TOOLS[tool].bins);
 export function locateCommand(command: string, bins: string[] = []): string[] {
   const made = madeUpHome(), path = process.env[Object.keys(process.env).find((k) => k.toUpperCase() === "PATH") ?? "PATH"] ?? "";
-  const dirs = made ? [join(made, "bin")] : uniq([...path.split(delimiter).filter(Boolean), ...bins.flatMap((p) => expand(p)), ...binDirs()]);
+  const dirs = made ? [join(made, "bin")] : uniq([...path.split(delimiter).map((d) => win ? d.replace(/^"(.+)"$/, "$1") : d).filter(Boolean), ...bins.flatMap((p) => expand(p)), ...binDirs()]);
   const found = dirs.flatMap((dir) => candidates(command).map((n) => join(dir, n)).find(isExec) ?? []);
   return [...new Map(found.map((p) => { let real = p; try { real = realpathSync(p); } catch { /* the path itself */ } return [key(real), p] as const; }).reverse()).values()].reverse();
 }
