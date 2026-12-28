@@ -89,6 +89,9 @@ const { addedFolders, ...loaded } = store.read<Settings & { addedFolders?: unkno
 let settings: Settings = { ...DEFAULT_SETTINGS, ...loaded };
 if (!INTERVAL_PRESETS.includes(settings.limitIntervalMin as (typeof INTERVAL_PRESETS)[number])) settings.limitIntervalMin = DEFAULT_SETTINGS.limitIntervalMin;
 if (!["system", "light", "dark"].includes(settings.theme)) settings.theme = "system";
+/** The folders of a tool that only a newer Toolstat reads, for a person who went back a version: kept in the file as they are. */
+const later = Array.isArray(settings.folders) ? settings.folders.filter((f) => typeof f?.kind === "string" && !KINDS.includes(f.kind)).slice(0, 50) : [];
+const saveSettings = (s: Settings) => store.write("settings.json", s.folders ? { ...s, folders: [...s.folders, ...later] } : s);
 settings.folders = cleanFolders(settings.folders);
 settings.seenFolders = strings(settings.seenFolders) ?? undefined;
 // Folders are chosen at first run, where a folder that a tool's own variable names is offered ticked; later it is ticked here, once.
@@ -98,7 +101,7 @@ if (settings.folders) {
   const folders = cleanFolders(start.folders)!;
   if (addedFolders !== undefined || JSON.stringify([folders, start.seen]) !== JSON.stringify([settings.folders, settings.seenFolders])) {
     settings = { ...settings, folders, seenFolders: start.seen };
-    void store.write("settings.json", settings).catch(() => { /* ticked for this run */ });
+    void saveSettings(settings).catch(() => { /* ticked for this run */ });
   }
 }
 // Appearance and window fields from an older or damaged file fall back to their defaults one by one.
@@ -187,7 +190,7 @@ const hub = new HubConnection({
   setUrl: (hubUrl) => {
     const run = settingsQueue.then(async () => {
       const next = { ...settings, hubUrl };
-      await store.write("settings.json", next);
+      await saveSettings(next);
       settings = next;
       send({ settings });
     });
@@ -379,7 +382,7 @@ async function applySettings(patch: Partial<Settings>): Promise<Settings> {
   const intervalChanged = next.limitIntervalMin !== settings.limitIntervalMin;
   const hiddenChanged = JSON.stringify(next.hiddenLimits) !== JSON.stringify(settings.hiddenLimits);
   const foldersChanged = JSON.stringify(next.folders) !== JSON.stringify(settings.folders);
-  await store.write("settings.json", next); // a failed write rejects before anything changes; the renderer reports it
+  await saveSettings(next); // a failed write rejects before anything changes; the renderer reports it
   const loginChanged = next.startAtLogin !== settings.startAtLogin;
   settings = next;
   begin();
