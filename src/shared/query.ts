@@ -57,7 +57,7 @@ export function fmtTokens(n: number | null): string {
   if (n === 0) return "0";
   const a = Math.abs(n);
   for (const [d, s] of [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]] as const) {
-    if (a >= d) {
+    if (a >= d * 0.9995) { // 999,500 rounds to 1M, not to 1000K
       const v = n / d;
       const t = Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2);
       return (t.includes(".") ? t.replace(/\.?0+$/, "") : t) + s;

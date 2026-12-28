@@ -3,7 +3,7 @@ import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flow, parts, table } from "../src/shared/dashdata";
-import { period } from "../src/shared/query";
+import { fmtTokens, period } from "../src/shared/query";
 import type { ModelPrice, UsageRecord } from "../src/shared/types";
 import { box } from "./sized";
 
@@ -55,6 +55,12 @@ describe("small amounts of money", () => {
     expect(ticks.length).toBeGreaterThan(2);
     const step = ticks[1].v - ticks[0].v, px = ticks[0].y - ticks[1].y;
     for (const t of ticks) expect(t.v, JSON.stringify(ticks)).toBeCloseTo(((ticks[0].y - t.y) / px) * step, 9);
+  });
+});
+
+describe("numbers", () => {
+  it("rounds up to the next unit: 1M, not 1000K", () => {
+    expect([999, 999_499, 999_500, 999_999, 999_999_999, 12_345].map(fmtTokens)).toEqual(["999", "999K", "1M", "1M", "1B", "12.3K"]);
   });
 });
 
