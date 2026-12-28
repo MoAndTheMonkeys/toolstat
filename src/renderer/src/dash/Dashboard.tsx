@@ -403,7 +403,8 @@ function chart(e: DashElement, sel: Selection, scope: Scope, range: DashRange, r
     }
     case "heatmap": { const h = heat(cur, measure, price, group, LIMIT); return (look) => <HeatmapChart {...h} cells={e.cells} m={measure} look={look} />; }
     case "flow": { const of = (limit: number) => flow(cur, measure, price, limit); return (look) => <FlowChart of={of} m={measure} look={look} />; }
-    case "bars": { const top = parts(cur, group, measure, price, 10), more = () => parts(cur, group, measure, price, Infinity); return (look) => <BarsChart parts={top} more={more} fmt={fmt} look={look} />; }
+    // Another range, measure, grouping or selection opens on its top rows; new usage alone keeps the full list open.
+    case "bars": { const top = parts(cur, group, measure, price, 10), more = () => parts(cur, group, measure, price, Infinity); return (look) => <BarsChart key={JSON.stringify([range, group, measure, scope])} parts={top} more={more} fmt={fmt} look={look} />; }
     case "costmix": { const m = costMix(cur, price); return (look) => <CostMixChart m={m} look={look} />; }
     case "table": { const rows = table(cur, group, price); return (look) => <TableChart rows={rows} g={group} look={look} />; }
   }

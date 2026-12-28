@@ -413,9 +413,6 @@ export function BarsChart({ parts: top, more, whole, fmt, look, sub }: { parts: 
   const tip = useTip();
   const hatch = useUnpricedHatch();
   const { g, name, color, pick } = look;
-  // Another range, measure or grouping ranks other keys: it opens on its top rows. New usage alone keeps the list open.
-  const keys = top.map((p) => p.key).join("|");
-  useLayoutEffect(() => setAll(false), [keys]);
   // The page passes a new `more` with new data; hovering redraws this chart alone and reuses the list.
   const everything = useMemo(() => (all && more ? more() : null), [all, more]);
   // Rows that do not fit fold into Other, so none is cut in half; a `whole` chart has few rows and keeps them all.
