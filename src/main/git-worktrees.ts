@@ -4,10 +4,7 @@
 import { promises as fsp } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 
-const cache = new Map<string, string | null>();
-
 export async function repoOfWorktree(dir: string): Promise<string | null> {
-  if (cache.has(dir)) return cache.get(dir)!;
   let repo: string | null = null;
   try {
     const st = await fsp.lstat(join(dir, ".git"));
@@ -22,7 +19,6 @@ export async function repoOfWorktree(dir: string): Promise<string | null> {
       }
     }
   } catch { /* not a worktree, or the folder is gone */ }
-  cache.set(dir, repo);
   return repo;
 }
 

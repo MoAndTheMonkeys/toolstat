@@ -8,6 +8,16 @@ const REPO_OF: Record<string, string> = { "/wt/a": "/repo", "/wt/new": "/repo" }
 const fresh = (dirs: Iterable<string>) => Object.fromEntries([...dirs].filter((d) => REPO_OF[d]).map((d) => [d, REPO_OF[d]]));
 
 describe("project repos", () => {
+  it("drops an old repository when the next reply comes from a folder that is no longer a worktree", async () => {
+    let linked = true;
+    const repos = new ProjectRepos(async (dirs) => linked ? fresh(dirs) : {}, () => ["/wt/a"], () => {});
+    await repos.update();
+    expect(repos.repos).toEqual({ "/wt/a": "/repo" });
+    linked = false;
+    await repos.update({ added: [["k3", rec("/wt/a")]], changed: [], removed: [] });
+    expect(repos.repos).toEqual({});
+  });
+
   it("a full read's slow lookup cannot drop a repo that a newer live read found", async () => {
     let calls = 0;
     // The full read's lookup (the first) takes 50 ms; the live read's answers at once.
