@@ -14,6 +14,7 @@ Turn any tool on or off in Settings, and many faults are fixed.
 **History and figures**
 
 - Replies that were left out are counted: files with a byte order mark, forked Codex chats, and a history with one damaged entry.
+- After this update Toolstat reads your history once more from the start, which can take a few minutes. Nothing is lost.
 - Unticking a folder removes its use for good, and a full disk or a locked database no longer leaves wrong figures.
 - In countries where the clock change skips midnight, the first hour counts on the right day.
 - Projects, models and tools have colours you can tell apart.
@@ -24,6 +25,8 @@ Turn any tool on or off in Settings, and many faults are fixed.
 - The first opening shows the page at once, while the history is still being read.
 - Settings and dashboards survive a power cut.
 - A stalled update gives up and says so.
+- A page that fails says so, and the other pages keep working.
+- On Linux with the AppImage, this one update closes Toolstat without opening it again: open it yourself. Later updates open it for you.
 - Every page fits a small window, and the charts work with a keyboard and a screen reader.
 
 ## 0.6.1
