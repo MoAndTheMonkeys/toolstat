@@ -165,7 +165,7 @@ export class Poller {
     }
     if (this.stopped) return { started: false, reason: "Toolstat is closing." };
     // One check per tool at a time: another Claude Code folder waits, due, and starts when this one ends.
-    if ([...this.inflight].some(([s, r]) => s !== source && r.tool === st.tool)) {
+    if ([...this.inflight.values()].some((r) => r.tool === st.tool)) {
       st.nextCheckAt = Math.min(st.nextCheckAt ?? Infinity, this.now());
       return { started: false, reason: "Another check of this tool is running; this one follows it." };
     }
