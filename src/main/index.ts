@@ -280,6 +280,13 @@ function createWindow(): void {
   win.on("resize", saveWindow); win.on("move", saveWindow); win.on("maximize", saveWindow); win.on("unmaximize", saveWindow);
   win.on("enter-full-screen", () => { send({ fullScreen: true }); saveWindow(); });
   win.on("leave-full-screen", () => { send({ fullScreen: false }); saveWindow(); });
+  // A crashed page is an empty window for good. One that crashes again within a minute may do so each time it loads, so it waits.
+  let crashedAt = -Infinity;
+  win.webContents.on("render-process-gone", () => {
+    const again = performance.now() - crashedAt < 60e3;
+    crashedAt = performance.now();
+    setTimeout(() => { if (win && !win.isDestroyed()) win.webContents.reload(); }, again ? 10e3 : 0);
+  });
   win.webContents.once("did-finish-load", () => log.write("info", "window-loaded", { msSinceStart: Math.round(performance.now() - t0) }));
   // Links open in the user's browser, never inside the app window.
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) void shell.openExternal(url); return { action: "deny" }; });
