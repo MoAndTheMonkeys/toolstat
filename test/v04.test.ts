@@ -101,8 +101,13 @@ describe("project icon tiles", () => {
     expect(initials("repo › feature-x")).toBe("FX");
   });
   it("keeps an emoji whole, where half of one shows as a broken character", () => {
-    expect(initials("🚀 launch")).toBe("🚀L");
-    expect(initials("🎬reel")).toBe("🎬r");
+    expect(initials("🚀 launch")).toBe("🚀");
+    expect(initials("🎬reel")).toBe("🎬");
+  });
+  it("uses one wide letter: two do not fit the tile and break into halves", () => {
+    expect(initials("人工智能助手")).toBe("人");
+    expect(initials("プロジェクト 一")).toBe("プ");
+    expect(initials("مشروع التقارير")).toBe("ما");
   });
 });
 

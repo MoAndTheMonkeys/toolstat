@@ -1,4 +1,6 @@
 // Pure label placement for the charts, kept apart from charts.tsx so it can be tested without a window.
+import { WIDE } from "@shared/projects";
+
 /** A tick label centred on a point near the edge would be cut by the chart's edge; anchor it inward instead. */
 export const edgeAnchor = (x: number, w: number, room = 28): "start" | "middle" | "end" => (x < room ? "start" : x > w - room ? "end" : "middle");
 
@@ -11,8 +13,6 @@ export function spread(ys: number[], gap: number, H: number): number[] {
   return out.map((y) => Math.max(gap / 2, y));
 }
 
-/** Chinese, Japanese, Korean and emoji: about twice as wide as a Latin letter. */
-const WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60]|\p{Extended_Pictographic}/u;
 const letterPx = (c: string) => (WIDE.test(c) ? 13 : 6.6);
 /** About how wide a chart label is at its 12.5 px. */
 export const textPx = (t: string) => { let px = 0; for (const c of t) px += letterPx(c); return px; };
@@ -27,6 +27,9 @@ export function clipAll(texts: string[], px: number): string[] {
   for (const c of cut) times.set(c, (times.get(c) ?? 0) + 1);
   return texts.map((t, i) => (cut[i] === t || times.get(cut[i]) === 1 ? cut[i] : `${fitting([...t], room(px) / 2).join("")}…${fitting([...t].reverse(), room(px) / 2).reverse().join("")}`));
 }
+
+/** Keeps a right-to-left name whole beside a number: without it the browser lays "18%" out around an Arabic name. */
+export const isolate = (t: string) => `\u2068${t}\u2069`;
 
 /** Where a hover box goes: right of the pointer and below it, and on the other side near the window's right edge or in its lower half, so a long one is never cut off. */
 export const tipPlace = (x: number, y: number, W: number, H: number): { left?: number; right?: number; top?: number; bottom?: number } =>

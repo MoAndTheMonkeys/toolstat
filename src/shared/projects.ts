@@ -56,8 +56,12 @@ export function projectNamer(paths: Iterable<string | null>, repoOf: RepoOf = {}
   };
 }
 
-/** "toolstat" gives "To"; "paper-boat" gives "PB": two words give their initials. */
+/** Chinese, Japanese, Korean and emoji: about twice as wide as a Latin letter. */
+export const WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60]|\p{Extended_Pictographic}/u;
+
+/** "toolstat" gives "To"; "paper-boat" gives "PB": two words give their initials. A tile holds one wide letter. */
 export const initials = (name: string) => {
   const words = name.replace(/^.*[›/\\]\s*/, "").split(/[\s\-_.]+/).filter(Boolean), [first = "?", second = ""] = name;
+  if (WIDE.test([...(words[0] ?? "")][0] ?? "")) return [...words[0]][0];
   return words.length > 1 ? words.slice(0, 2).map(([c]) => c).join("").toUpperCase() : first.toUpperCase() + second.toLowerCase();
 };

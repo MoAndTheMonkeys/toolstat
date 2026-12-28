@@ -19,7 +19,7 @@ const rec = (model: string, project: string | null, input: number): UsageRecord 
 const look = { g: "project" as const, name: (_g: string, k: string) => k, color: () => "#888888", pick: () => {}, hide: false };
 const html = (e: ReactElement) => renderToStaticMarkup(e).replaceAll("&lt;", "<");
 /** The words of each SVG label of a class, without its hover title. */
-const labels = (h: string, cls: string) => [...h.matchAll(new RegExp(`<text class="${cls}\\b.*?</text>`, "g"))].map((m) => m[0].replace(/<title>.*?<\/title>/, "").replace(/<\/?t[^>]*>/g, ""));
+const labels = (h: string, cls: string) => [...h.matchAll(new RegExp(`<text class="${cls}\\b.*?</text>`, "g"))].map((m) => m[0].replace(/<title>.*?<\/title>/, "").replace(/<\/?t[^>]*>|[\u2068\u2069]/g, ""));
 const flowOf = (recs: UsageRecord[], m: "total" | "cost" = "total") => html(createElement(FlowChart, { of: (limit: number) => flow(recs, m, price, limit), m, look }));
 
 describe("a cost flow with models that have no price", () => {
@@ -98,6 +98,11 @@ describe("long names", () => {
     expect(Number(/<rect x="([\d.]+)"/.exec(out)![1])).toBeGreaterThanOrEqual(name.length * 12.5);
     const long = labels(bars([name.repeat(4), "b"]), "rlabel")[0];
     expect(long.length * 12.5).toBeLessThan(200);
+  });
+  it("an Arabic or Hebrew name keeps its share in one piece beside it", () => {
+    // Without isolates the browser lays "18%" out around the name: "18 name %".
+    const out = flowOf([rec("m", "مشروع التقارير", 1)]);
+    expect(out).toContain("\u2068مشروع التقارير\u2069 <tspan");
   });
   it("never cuts an emoji in half", () => {
     for (let n = 1; n < 40; n++) for (const t of labels(bars(["x".repeat(n) + "🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬", "b"]), "rlabel")) expect(t).not.toMatch(/\p{Cs}/u);

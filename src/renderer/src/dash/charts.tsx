@@ -8,7 +8,7 @@ import { duelView, foldParts, type Burn, type CostMix, type Duel, type DuelMark,
 import { fmtClock, fmtCount, fmtDayShort, fmtTokens, fmtUSD, OTHER, UNATTRIBUTED, type Period } from "@shared/query";
 import type { DashRange } from "@shared/types";
 import { ProjectIcon } from "../icons";
-import { clip, clipAll, edgeAnchor, gapLine, niceTicks, sparkBars, spread, textPx, tipPlace } from "./labels";
+import { clip, clipAll, edgeAnchor, gapLine, isolate, niceTicks, sparkBars, spread, textPx, tipPlace } from "./labels";
 import { cellText, costComparable, noteText, responses, unpricedOnly } from "./unpriced";
 
 export type Namer = (g: GroupDim, key: string) => string;
@@ -309,13 +309,13 @@ export function FlowChart({ of, m, look }: { of: (limit: number) => Flow; m: Ele
             {[...L].map(([k, r]) => (
               <g key={k} onPointerEnter={() => setHot(k)} onPointerLeave={() => setHot(null)}>
                 {node(x0, r)}
-                {!look.hide && LY.has(k) && <text className="nlabel" x={x0 - 10} y={LY.get(k)} textAnchor="end" onClick={() => real(k) && pick("project", k)}><title>{`${name("project", k)}${r.unpriced ? ` · ${cellText(r.value || null, r.unpriced, (v) => fmtMeasure(m, v))}` : ""}`}</title>{LN.get(k)} <tspan className="faint">{suffix(r)}</tspan></text>}
+                {!look.hide && LY.has(k) && <text className="nlabel" x={x0 - 10} y={LY.get(k)} textAnchor="end" onClick={() => real(k) && pick("project", k)}><title>{`${name("project", k)}${r.unpriced ? ` · ${cellText(r.value || null, r.unpriced, (v) => fmtMeasure(m, v))}` : ""}`}</title>{isolate(LN.get(k)!)} <tspan className="faint">{suffix(r)}</tspan></text>}
               </g>
             ))}
             {[...R].map(([k, r]) => (
               <g key={k} onPointerEnter={() => setHot(k)} onPointerLeave={() => setHot(null)}>
                 {node(x1, r, color("model", k))}
-                {!look.hide && RY.has(k) && <text className="nlabel" x={x1 + nodeW + 10} y={RY.get(k)} onClick={() => real(k) && pick("model", k)}><title>{`${name("model", k)}${r.unpriced ? ` · ${cellText(r.value || null, r.unpriced, (v) => fmtMeasure(m, v))}` : ""}`}</title>{RN.get(k)} <tspan className="faint">{suffix(r)}</tspan></text>}
+                {!look.hide && RY.has(k) && <text className="nlabel" x={x1 + nodeW + 10} y={RY.get(k)} onClick={() => real(k) && pick("model", k)}><title>{`${name("model", k)}${r.unpriced ? ` · ${cellText(r.value || null, r.unpriced, (v) => fmtMeasure(m, v))}` : ""}`}</title>{isolate(RN.get(k)!)} <tspan className="faint">{suffix(r)}</tspan></text>}
               </g>
             ))}
           </svg>
