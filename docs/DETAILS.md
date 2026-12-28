@@ -19,7 +19,7 @@ Download the file for your computer from the [latest release](https://github.com
 
 If Windows blocks the file with no such button, Smart App Control is on, as on many new Windows 11 PCs. It lets no unsigned app through, so Toolstat can't be installed on that PC for now.
 
-**Mac** blocks the first open, because Apple has not checked the app. Drag Toolstat to Applications and open it once, then click **Done**. Open **System Settings, Privacy & Security**, scroll to Security and click **Open Anyway**. After that it opens normally. After an update, macOS may ask to allow "Toolstat Safe Storage": press **Always Allow**, because the window stays blank until you answer.
+**Mac** blocks the first open, because Apple has not checked the app. Drag Toolstat to Applications and open it once, then click **Done**. Open **System Settings, Privacy & Security**, scroll to Security and click **Open Anyway**. After that it opens normally. After an update, macOS may ask to allow "Toolstat Safe Storage": type your Mac password and press **Always Allow**. It is about the key of your CLIProxyAPI hub; the rest of Toolstat works meanwhile.
 
 **Linux**: on Debian or Ubuntu, run `sudo apt install ./toolstat_<version>_amd64.deb` in the folder of the download. Elsewhere, run `chmod +x Toolstat-<version>-x86_64.AppImage`, then open the file. The `.deb` is the better choice where you can use it: on a system that does not allow Chromium's sandbox, the AppImage starts with that protection off.
 

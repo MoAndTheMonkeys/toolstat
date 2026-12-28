@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { HUB_KEY_FILE, KeyStore, type SafeStorageLike } from "../src/main/accounts/keystore";
+import { HUB_KEY_FILE, KeyStore } from "../src/main/accounts/keystore";
 import { accountHash } from "../src/main/limits/claude";
 import { LimitHistory } from "../src/main/limits/history";
 import { hubCall, hubRetryMs, limitsToSave, listHubAccounts, normalizeHubAntigravity, normalizeHubClaude, normalizeHubCodex, normalizeHubKimi, parseHubUrl, readHubAccount, savedHubEntries, type HubEntry, type HubFetch } from "../src/main/limits/hub";
@@ -16,6 +16,7 @@ import { JsonStore } from "../src/main/store";
 import { emptyScope, newElement } from "../src/shared/dashboards";
 import { chipName, limitLines } from "../src/shared/limit-rows";
 import { sourceTool, type AppSnapshot, type HubAccount, type HubTool, type LimitReading, type LimitSourceId, type LimitState, type LimitToolId, type ToolLimitStatus } from "../src/shared/types";
+import { fakeSafeStorage } from "./safe-storage";
 
 (globalThis as any).window = { toolstat: {} };
 const { HubSettings } = await import("../src/renderer/src/accounts");
@@ -448,22 +449,15 @@ describe("the hub allowlist", () => {
 });
 
 describe("the hub key's own file", () => {
-  const fakeSS: SafeStorageLike = {
-    isEncryptionAvailable: () => true,
-    getSelectedStorageBackend: () => "gnome_libsecret",
-    encryptString: (s) => Buffer.from([...Buffer.from(s)].map((b) => b ^ 0x5a)),
-    decryptString: (b) => Buffer.from([...b].map((x) => x ^ 0x5a)).toString(),
-  };
-
   it("stores the management key encrypted in hub-key.json and leaves the accounts.json of older versions alone", async () => {
     const dir = mkdtempSync(join(tmpdir(), "toolstat-hub-"));
     const accounts = JSON.stringify({ openai: { enc: "x", last4: "1111", savedAt: 1 } });
     writeFileSync(join(dir, "accounts.json"), accounts);
-    const hub = new KeyStore(new JsonStore(dir), fakeSS, "linux");
+    const hub = new KeyStore(new JsonStore(dir), fakeSafeStorage(), "linux");
     expect((await hub.save(HUB.url, KEY, async () => ({ ok: true }))).stored).toBe(true);
     expect(readFileSync(join(dir, "accounts.json"), "utf8")).toBe(accounts);
     expect(readFileSync(join(dir, HUB_KEY_FILE), "utf8")).not.toContain("SECRETKEY");
-    expect(hub.get(HUB.url)).toBe(KEY);
+    expect(await hub.get(HUB.url)).toBe(KEY);
     await hub.remove(HUB.url);
     expect(hub.list()).toEqual([]);
     expect(existsSync(join(dir, "accounts.json"))).toBe(true);

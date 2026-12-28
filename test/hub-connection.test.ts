@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { KeyStore, type SafeStorageLike } from "../src/main/accounts/keystore";
+import { KeyStore } from "../src/main/accounts/keystore";
 import type { HubFetch } from "../src/main/limits/hub";
 import { limitSources } from "../src/main/limits/hub";
 import { HubConnection } from "../src/main/limits/hub-connection";
@@ -10,9 +10,9 @@ import { limitReader } from "../src/main/limits/read";
 import { Log } from "../src/main/log";
 import { JsonStore } from "../src/main/store";
 import type { LimitSourceId, ToolId, ToolInfo } from "../src/shared/types";
+import { fakeSafeStorage } from "./safe-storage";
 
 const KEY = "mgmt-0123456789-SECRETKEY-abcd", URL_A = "https://hub.example:8317";
-const ss: SafeStorageLike = { isEncryptionAvailable: () => true, getSelectedStorageBackend: () => "gnome_libsecret", encryptString: (s) => Buffer.from([...Buffer.from(s)].map((b) => b ^ 0x5a)), decryptString: (b) => Buffer.from([...b].map((x) => x ^ 0x5a)).toString() };
 const fixture = (name: string) => JSON.parse(readFileSync(join(__dirname, "fakes", "hub", name), "utf8"));
 const fake = (name: string) => join(resolve(__dirname, "fakes"), process.platform === "win32" ? `${name}.cmd` : name);
 
@@ -25,8 +25,8 @@ function setup(opts: { answer?: () => { status: number; json: unknown } | Promis
     const r = url.endsWith("/credentials") ? await list() : { status: 200, json: { status_code: u.status_code, header: {}, body: JSON.stringify(u.body) } };
     return { status: r.status, json: async () => r.json };
   };
-  const keys = new KeyStore(new JsonStore(dir), ss, "linux"), log = new Log(join(dir, "logs"));
-  const make = () => new HubConnection({ keys, url: () => state.url, setUrl: async (u) => { state.url = u; }, saved: opts.saved ?? [], hashKey: () => Buffer.alloc(32, 7), onChange: (a) => state.changes.push(a), log, fetch: f });
+  const keys = new KeyStore(new JsonStore(dir), fakeSafeStorage(), "linux"), log = new Log(join(dir, "logs"));
+  const make = (from = keys) => new HubConnection({ keys: from, url: () => state.url, setUrl: async (u) => { state.url = u; }, saved: opts.saved ?? [], hashKey: () => Buffer.alloc(32, 7), onChange: (a) => state.changes.push(a), log, fetch: f });
   return { dir, state, keys, log, make, logged: () => { try { return readFileSync(log.file, "utf8"); } catch { return ""; } } };
 }
 
@@ -114,6 +114,21 @@ describe("one check of an installed tool", () => {
     const read = limitReader({ hub, ready: async () => {}, wanted: (x) => limitSources([x], hub.entries).includes(x), tool: info, home: (x) => (x.includes("@") ? join(s.dir, "second") : undefined), dataDir: s.dir, appVersion: "0", hashKey: () => Buffer.alloc(32, 7), log: s.log });
     return { s, run: (x: LimitSourceId) => read(x, new AbortController().signal), asked: () => { try { return readFileSync(log, "utf8"); } catch { return ""; } } };
   }
+
+  it("on a Mac that asks for the password, nothing waits for the answer, and the hub is read after it", async () => {
+    const s = setup({ url: URL_A });
+    await s.keys.save(URL_A, KEY, async () => ({ ok: true }));
+    let answer!: () => void;
+    const asked = new Promise<void>((r) => { answer = r; }), ss = fakeSafeStorage();
+    const mac = new KeyStore(new JsonStore(s.dir), { ...ss, decryptString: () => { throw new Error("this call holds the whole app"); }, decryptStringAsync: async (b) => { await asked; return ss.decryptStringAsync(b); } }, "darwin");
+    const hub = s.make(mac);
+    hub.start(() => 5);
+    await new Promise((r) => setTimeout(r, 5));
+    expect([hub.unlisted, hub.state()]).toEqual([true, expect.objectContaining({ keyLast4: "abcd", error: null })]);
+    answer();
+    await hub.listed;
+    expect(hub.entries.length).toBeGreaterThan(0);
+  });
 
   it("ends at once when it is cancelled while it still waits for the tools to be found", async () => {
     const s = setup(), stop = new AbortController(), tool = () => null;
