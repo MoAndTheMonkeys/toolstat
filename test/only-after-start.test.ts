@@ -18,3 +18,14 @@ it("opens no terminal on a tool's sign-in before Start, and does after it", asyn
   expect(await app.ask("app:signIn", "claude")).toEqual({ ok: true });
   expect(openSignIn).toHaveBeenCalledOnce();
 });
+
+it("contacts no hub and keeps no key before Start", async () => {
+  room = new Room();
+  const app = await room.start(), { HubConnection } = await import("../src/main/limits/hub-connection");
+  const connect = vi.spyOn(HubConnection.prototype, "connect").mockResolvedValue({ ok: true, accounts: 1 });
+  expect(await app.ask("app:hub:save", "https://hub.example", "a made-up key", "1")).toEqual({ ok: false, reason: "Press Start first." });
+  expect(connect).not.toHaveBeenCalled();
+  await app.ask("app:setSettings", { folders: [] });
+  expect(await app.ask("app:hub:save", "https://hub.example", "a made-up key", "2")).toEqual({ ok: true, accounts: 1 });
+  connect.mockRestore();
+});

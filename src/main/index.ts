@@ -454,7 +454,7 @@ ipcMain.handle("app:pickFolder", async (): Promise<DiscoverReply | null> => {
 });
 ipcMain.on("app:discoverCancel", () => discovering?.abort());
 
-ipcMain.handle("app:hub:save", (_e, url: unknown, key: unknown, requestId: unknown) => hub.connect(url, key, requestId));
+ipcMain.handle("app:hub:save", (_e, url: unknown, key: unknown, requestId: unknown) => (settings.folders ? hub.connect(url, key, requestId) : { ok: false, reason: "Press Start first." }));
 ipcMain.handle("app:hub:cancel", (_e, requestId: unknown) => hub.cancel(requestId));
 ipcMain.handle("app:hub:remove", () => hub.remove());
 
