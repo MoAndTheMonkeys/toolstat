@@ -48,6 +48,14 @@ export function ageState(tool: LimitToolId, state: LimitState, version: string |
   return { kind: "old-version", detail: `Version ${version} can't report its limits; ${since} and newer can.` };
 }
 
+/** Waits for `p`, but no longer than the check it belongs to: a cancelled one must end at once, or it holds up closing. */
+const orCancelled = <T>(p: Promise<T>, signal: AbortSignal): Promise<T> => new Promise((resolve, reject) => {
+  const stop = () => reject(new Error("The check was cancelled."));
+  if (signal.aborted) return stop();
+  signal.addEventListener("abort", stop, { once: true });
+  p.then(resolve, reject).finally(() => signal.removeEventListener("abort", stop));
+});
+
 export function limitReader(o: ReaderOptions): Reader {
   // An empty folder of Toolstat's own, so no tool takes a project's settings into a check.
   const cwd = join(o.dataDir, "claude-cwd");
@@ -60,9 +68,9 @@ export function limitReader(o: ReaderOptions): Reader {
   };
   return async (source, signal) => {
     const hub = source.startsWith("hub:");
-    if (!hub) await o.ready();
+    if (!hub) await orCancelled(Promise.resolve(o.ready()), signal);
     // The hub's first list decides whether a tool whose limits name no account (agy) is asked at all.
-    if (hub || TOOLS[sourceTool(source)].hubFirst) await o.hub.listed;
+    if (hub || TOOLS[sourceTool(source)].hubFirst) await orCancelled(o.hub.listed, signal);
     const t0 = Date.now();
     const r = hub ? { ...(await o.hub.read(source, signal)), version: null } : await installed(source, signal);
     if (r.state.kind !== "not-found") o.log.write(r.state.kind === "rows" ? "info" : "warn", "limit-check", { tool: sourceTool(source), ...(hub ? { via: "hub" } : {}), state: r.state.kind, ms: Date.now() - t0, version: r.version, ...(r.fields ? { fields: r.fields } : {}) });

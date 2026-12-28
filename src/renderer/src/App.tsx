@@ -10,6 +10,7 @@ import { resolveTheme, TOOL_IDS, TOOL_NAMES, type AppSnapshot, type LimitSourceI
 import { api, useSnapshot } from "./app-state";
 import { DashboardView } from "./dash/Dashboard";
 import { Onboarding } from "./Folders";
+import { Guard } from "./Guard";
 import { useProjectIconLoader } from "./icons";
 import { buildColors, Dialog, Icon, KEY, MAC, radioKeys } from "./ui";
 import { LimitsView } from "./views/Limits";
@@ -188,7 +189,7 @@ function Shell({ snap }: { snap: AppSnapshot }) {
     <div className={`shell ${focus ? "focusmode" : ""} ${peek && !full ? "peek" : ""}`}>
       {snap.simulation && <div className="sim" role="note"><b>Test mode.</b> {snap.simulation}. Readings from stand-in tools are not live evidence.</div>}
       {!focus && !later && snap.update.version && <UpdateBar u={snap.update} later={() => setLater(true)} />}
-      <main className="content" key={page}>
+      <main className="content" key={page}><Guard>
         {current && (
           <DashboardView d={current} set={(d) => commit(dashboards.map((x) => (x.id === d.id ? { ...d, updatedAt: Date.now() } : x)))}
             snap={snap} records={snap.records} now={now} price={price} name={name} color={color} focus={focus}
@@ -198,7 +199,7 @@ function Shell({ snap }: { snap: AppSnapshot }) {
         )}
         {page === "limits" && <div className={`page wide ${focus ? "focus" : ""}`}>{!focus && <h1>Limits</h1>}<LimitsView snap={snap} now={now} refresh={refreshLimits} name={name} color={color} /></div>}
         {page === "settings" && <div className="page"><h1>Settings</h1><SettingsView snap={snap} toast={toast} rescan={rescan} name={name} color={color} /></div>}
-      </main>
+      </Guard></main>
 
       {focus && !full && <div className="peekzone" onPointerEnter={() => setPeek(true)} aria-hidden="true" />}
       <nav className="bar" aria-label="Pages" onPointerLeave={() => setPeek(false)}>

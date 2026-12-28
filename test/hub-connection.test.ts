@@ -115,6 +115,14 @@ describe("one check of an installed tool", () => {
     return { s, run: (x: LimitSourceId) => read(x, new AbortController().signal), asked: () => { try { return readFileSync(log, "utf8"); } catch { return ""; } } };
   }
 
+  it("ends at once when it is cancelled while it still waits for the tools to be found", async () => {
+    const s = setup(), stop = new AbortController(), tool = () => null;
+    const read = limitReader({ hub: s.make(), ready: () => new Promise(() => {}), wanted: () => true, tool, home: () => undefined, dataDir: s.dir, appVersion: "0", hashKey: () => Buffer.alloc(32, 7), log: s.log });
+    const r = read("codex", stop.signal);
+    stop.abort();
+    await expect(r).rejects.toThrow("cancelled");
+  });
+
   it("logs outcome, time and version, and an unreadable reply's field names, with no account in the line", async () => {
     process.env.FAKE_MODE = "garbled";
     const r = reader();

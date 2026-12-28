@@ -19,7 +19,9 @@ export function useSnapshot(): AppSnapshot | null {
     const draw = () => { if (document.hidden || !waiting) return; const p = waiting; waiting = null; setSnap((s) => (s ? { ...s, ...p } : s)); };
     const off = api.onUpdate((patch) => { waiting = { ...waiting, ...take(patch) }; draw(); });
     document.addEventListener("visibilitychange", draw);
-    void api.getSnapshot().then((s) => { if (!alive) return; waiting = null; setSnap(take(s) as AppSnapshot); });
+    // Without its first answer the page is a logo for good, so a failed one is asked for again.
+    const first = () => void api.getSnapshot().then((s) => { if (!alive) return; waiting = null; setSnap(take(s) as AppSnapshot); }, (e) => { if (!alive) return; api.log("error", "snapshot", { message: String(e) }); setTimeout(first, 1000); });
+    first();
     return () => { alive = false; off(); document.removeEventListener("visibilitychange", draw); };
   }, []);
   return snap;

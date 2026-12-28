@@ -23,10 +23,10 @@ async function open() {
 }
 
 it("answers the page with the saved limits before the first read of the history starts", async () => {
-  const t0 = performance.now(), app = await open();
+  const app = await open();
   app.windows[0].happen("focus"); // a new window takes the focus at once
   const s = await app.snapshot();
-  expect(performance.now() - t0).toBeLessThan(SLOW_MS);
+  expect(waits).toBe(0); // the slow disk was not touched yet
   expect(s.limits.codex.lastGood?.state).toEqual(saved.codex.state);
   await new Promise((r) => setTimeout(r, 500)); // the page draws what it was given
   expect(waits).toBe(0);
