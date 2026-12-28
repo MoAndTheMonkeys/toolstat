@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -18,6 +18,14 @@ const bad = async () => ({ ok: false });
 const fresh = (ss = fakeSS()) => { const dir = mkdtempSync(join(tmpdir(), "toolstat-keys-")); return { dir, ks: new KeyStore(new JsonStore(dir), ss, "linux") }; };
 
 describe("key store", () => {
+  it("a damaged entry cannot block the account page or expose more than the key suffix", async () => {
+    const { dir, ks } = fresh();
+    await ks.save(A, KEY, ok);
+    const file = join(dir, HUB_KEY_FILE);
+    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), [B]: null, [C]: { last4: KEY } }));
+    expect(ks.list()).toEqual([{ url: A, last4: "9f2a" }]);
+    expect(ks.has(C)).toBe(false);
+  });
   it("refuses basic_text, unknown and unavailable encryption", () => {
     expect(protectionOf(fakeSS("basic_text"), "linux").ok).toBe(false);
     expect(protectionOf(fakeSS("unknown"), "linux").ok).toBe(false);
