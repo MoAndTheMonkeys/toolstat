@@ -1,4 +1,5 @@
 // The person's hub while the app runs: its saved address and key, the accounts it lists, and connecting or removing it.
+import { createHmac } from "node:crypto";
 import type { HubState, LimitReading, LimitSourceId, LimitState, SaveHubResult } from "@shared/types";
 import type { KeyStore } from "../accounts/keystore";
 import type { Log } from "../log";
@@ -26,12 +27,14 @@ export class HubConnection {
   private fails = 0;
   /** Bumped by each list, connect and remove, so a list that answers late never replaces a newer state. */
   private gen = 0;
+  private listedUrl: string | null;
   /** The latest connect request; a cancelled or older one never stores its key. */
   private saving: string | null = null;
   private chain: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly o: HubOptions) {
     const url = o.url();
+    this.listedUrl = url;
     this.entries = url && o.keys.has(url) ? savedHubEntries(o.saved) : [];
   }
 
@@ -49,6 +52,18 @@ export class HubConnection {
   }
 
   private set(entries: HubEntry[], check: typeof this.check): void {
+    if (entries.length && entries !== this.entries) {
+      // An index belongs to one hub and may be reassigned there. Keep legacy row ids for the original
+      // account, and key new ones by hub and sign-in without saving an address or email in the id.
+      const url = this.o.url(), key = this.o.hashKey(), old = new Map(this.entries.map((a) => [a.source, a]));
+      for (const a of entries) {
+        const prev = old.get(a.source);
+        if (url === this.listedUrl && prev && (prev.seeded || (prev.email === a.email && prev.chatgptAccountId === a.chatgptAccountId && prev.projectId === a.projectId))) continue;
+        const id = createHmac("sha256", key).update(JSON.stringify([url, a.source, a.email, a.chatgptAccountId, a.projectId])).digest("hex").slice(0, 24);
+        a.source = `hub:${a.tool}:${id}`;
+      }
+    }
+    this.listedUrl = this.o.url();
     const changed = entries.map((a) => a.source).join("\n") !== this.entries.map((a) => a.source).join("\n");
     this.entries = entries;
     this.check = check;
@@ -76,7 +91,7 @@ export class HubConnection {
 
   read(source: LimitSourceId, signal?: AbortSignal): Promise<{ state: LimitState; account?: LimitReading["account"] }> {
     const a = this.entries.find((e) => e.source === source), hub = this.hub();
-    return a && hub ? readHubAccount(hub, a, this.o.hashKey(), signal, this.o.fetch) : Promise.resolve({ state: { kind: "error", detail: "Toolstat isn't connected to the hub." } });
+    return a && hub && hub.url === this.listedUrl ? readHubAccount(hub, a, this.o.hashKey(), signal, this.o.fetch) : Promise.resolve({ state: { kind: "error", detail: "Toolstat isn't connected to the hub." } });
   }
 
   private serial<T>(fn: () => Promise<T>): Promise<T> {
