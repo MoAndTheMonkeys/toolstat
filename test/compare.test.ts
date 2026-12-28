@@ -43,4 +43,18 @@ describe("a selection", () => {
     expect(await text("kpis", records, { earliest, scope: { models: ["opus"] } })).not.toContain("Codex");
     expect(await text("kpis", records, { earliest, scope: { models: ["sol"] } })).toContain("No comparison · Codex history starts Oct 19");
   });
+  it("narrows the heartbeat as it narrows every other chart, pinned or not", async () => {
+    const live = [rec(0.001, "opus"), rec(0.002, "sol", "codex")];
+    expect(await text("heartbeat", live)).toMatch(/sol.*opus|opus.*sol/s);
+    for (const o of [{ scope: { tools: ["codex" as const] } }, { extra: { pinned: { ...emptyScope(), tools: ["codex" as const] } } }]) {
+      const out = await text("heartbeat", live, o);
+      expect(out).toContain("sol");
+      expect(out).not.toContain("opus");
+    }
+    expect(await text("heartbeat", [rec(0.001, "opus")], { scope: { tools: ["codex"] } })).toContain("No recorded usage in the last hour for this selection.");
+  });
+  it("cannot be pinned to Limits, which shows a tool of its own choice", async () => {
+    expect(await text("limits", [])).not.toContain("Pin to the current selection");
+    expect(await text("activity", [])).toContain("Pin to the current selection");
+  });
 });

@@ -9,7 +9,7 @@ import {
   aboutOf, AVG_LABEL, CELLS_LABEL, duelHourly, ELEMENT_ORDER, ELEMENTS, GROUP_LABEL, HEIGHTS, MEASURE_LABEL, newElement, placeInOrder, RANGE_IDS, SECTIONS, WIDTHS,
   type Dashboard, type DashElement, type DuelAvg, type ElementKind, type ElementMeasure, type HeatCells, type ElWidth, type GroupDim, type Scope,
 } from "@shared/dashboards";
-import { burn, costMix, duel, facets, flow, heat, parts, projectColors, readWritten, scopeOf, selectShared, series, spark, table, totals, unpricedModels, type Price } from "@shared/dashdata";
+import { burn, costMix, duel, facets, flow, heat, inScope, parts, projectColors, readWritten, scopeOf, selectShared, series, spark, table, totals, unpricedModels, type Price } from "@shared/dashdata";
 import { fmtCount, fmtDate, fmtDayShort, fmtTokens, OTHER, period, RANGES, UNATTRIBUTED } from "@shared/query";
 import { limitLines } from "@shared/limit-rows";
 import { LIMIT_TOOLS, sourceTool, TOOL_NAMES, type AppSnapshot, type DashRange, type LimitSourceId, type LimitToolId, type ToolId, type UsageRecord } from "@shared/types";
@@ -275,7 +275,8 @@ export function Widget({ e, p, pick, first, last, onChange, onMove, onRemove, on
     return () => ro.disconnect();
   });
   const spec = ELEMENTS[e.kind];
-  const scope = scopeOf(p.d, e);
+  // Limits shows the tool chosen in its own menu, so a pin says nothing about it.
+  const pinned = e.kind !== "limits" && !!e.pinned, scope = scopeOf(p.d, e);
   const range = spec.ranged ? e.range : "month", sel = LIVE.has(e.kind) ? null : selectShared(p.records, scope, range, p.now), cur = sel?.cur;
   const unpriced = useMemo(() => (cur && e.measure === "cost" && e.kind !== "number" ? unpricedModels(cur, p.price) : []), [e.measure, e.kind, cur, p.price]);
   const title = e.title ?? (e.kind === "number" ? MEASURE_LABEL[e.measure] : spec.title);
@@ -286,11 +287,11 @@ export function Widget({ e, p, pick, first, last, onChange, onMove, onRemove, on
   const pinnedText = scopeCount(scope) ? [...scope.tools.map((t) => TOOL_NAMES[t]), ...scope.models.map((m) => p.name("model", m)), ...scope.projects.map((x) => p.name("project", x))].join(", ") : "Everything";
 
   return (
-    <article ref={art} className={`el h${e.h} ${e.pinned ? "pinned" : ""}`} aria-label={title}>
+    <article ref={art} className={`el h${e.h} ${pinned ? "pinned" : ""}`} aria-label={title}>
       <header className="elhead">
         <span className="handle" aria-hidden="true">{Icon.drag}</span>
-        <div className="eltitle" title={`${spec.question}${e.pinned ? ` · Pinned to ${pinnedText}` : ""}`}>
-          <h3>{title}{e.pinned && <span className="pin"> · {pinnedText}</span>}</h3>
+        <div className="eltitle" title={`${spec.question}${pinned ? ` · Pinned to ${pinnedText}` : ""}`}>
+          <h3>{title}{pinned && <span className="pin"> · {pinnedText}</span>}</h3>
         </div>
         {spec.ranged && (
           <select className="s chip" value={e.range} aria-label={`Range of ${title}`} onChange={(ev) => onChange({ range: ev.target.value as DashRange })}>
@@ -304,7 +305,7 @@ export function Widget({ e, p, pick, first, last, onChange, onMove, onRemove, on
       </header>
       {(!p.focus || priceDate) && <p className="elabout">{priceDate}{!p.focus && aboutOf(e, range)}</p>}
       <div className="elbody">{noHistory ? <div className="cempty">{folders?.length ? "Every history folder is unticked. Tick one in Settings, Data." : "No usage yet. Use a coding tool and it shows here by itself. Is its history elsewhere? Add that folder in Settings, Data."}</div> : e.kind === "limits" ? <LimitsBody p={p} tool={e.tool} />
-        : e.kind === "heartbeat" ? <Heartbeat records={p.records} now={p.now} name={p.name} color={p.color} hideNames={e.hideNames} />
+        : e.kind === "heartbeat" ? <HeartbeatBody p={p} scope={scope} hideNames={e.hideNames} />
         : <Chart e={e} p={p} pick={pick} scope={scope} range={range} sel={sel!} />}</div>
       {!noHistory && unpriced.length > 0 && <UnpricedNote models={unpriced} name={p.name} hide={e.hideNames} />}
     </article>
@@ -330,7 +331,7 @@ function WidgetMenu({ e, range, first, last, onChange, onMove, onRemove, pin, li
         <div className="mrow">Width<div className="seg sm">{WIDTHS.map((w) => <button key={w} aria-pressed={e.w === w} onClick={() => onChange({ w, keepWidth: true })}>{WIDTH_LABEL[w]}</button>)}</div></div>
         <div className="mrow">Height<div className="seg sm">{HEIGHTS.map(({ h, label }) => <button key={h} aria-pressed={e.h === h} onClick={() => onChange({ h })}>{label}</button>)}</div></div>
         <label className="mrow check"><input type="checkbox" checked={e.hideNames} onChange={() => onChange({ hideNames: !e.hideNames })} />Hide names: colours only</label>
-        <label className="mrow check"><input type="checkbox" checked={!!e.pinned} onChange={pin} />Pin to the current selection</label>
+        {e.kind !== "limits" && <label className="mrow check"><input type="checkbox" checked={!!e.pinned} onChange={pin} />Pin to the current selection</label>}
         <hr />
         <button disabled={first} onClick={(ev) => { onMove(-1); close(ev); }}>Move earlier</button>
         <button disabled={last} onClick={(ev) => { onMove(1); close(ev); }}>Move later</button>
@@ -351,6 +352,14 @@ function LimitsBody({ p, tool }: { p: DashProps; tool: LimitToolId | null }) {
   if (!lines.length && (off || limitLines(p.snap, tool ?? undefined, []).length)) return <div className="cempty">Every row here is turned off in Settings, Limits.</div>;
   if (!lines.length) return <div className="cempty">{tool ? `${TOOL_NAMES[tool]} is not` : "No tool with plan limits is"} on this computer yet. The Limits page has the install links.</div>;
   return <div className="wlimits">{lines.map((l) => <ToolLimits key={l.source} snap={p.snap} id={l.tool} source={l.source} account={l.account} now={p.now} compact />)}</div>;
+}
+
+function HeartbeatBody({ p, scope, hideNames }: { p: DashProps; scope: Scope; hideNames: boolean }) {
+  let from = p.records.length; // records are in time order, so only the last hour is read
+  while (from && p.now - p.records[from - 1].ts < 3600e3) from--;
+  const hour = p.records.slice(from), mine = hour.filter((r) => inScope(r, scope));
+  if (hour.length && !mine.length) return <div className="cempty">No recorded usage in the last hour for this selection.</div>;
+  return <Heartbeat records={mine} now={p.now} name={p.name} color={p.color} hideNames={hideNames} />;
 }
 
 type Selection = ReturnType<typeof selectShared>;
