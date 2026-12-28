@@ -2,13 +2,13 @@
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { flow, table } from "../src/shared/dashdata";
+import { flow, parts, table } from "../src/shared/dashdata";
 import type { ModelPrice, UsageRecord } from "../src/shared/types";
 import { box } from "./sized";
 
 vi.mock("react", async (real) => (await import("./sized")).sized(await real()));
 (globalThis as any).window = { toolstat: {} };
-const { FlowChart, TableChart } = await import("../src/renderer/src/dash/charts");
+const { BarsChart, FlowChart, TableChart } = await import("../src/renderer/src/dash/charts");
 
 beforeEach(() => { process.env.TZ = "UTC"; box.w = 700; box.h = 250; });
 const PRICE: ModelPrice = { input: 1e-6, output: 2e-6, cacheRead: 1e-7, cacheWrite: 1e-6, cacheWrite1h: 2e-6 };
@@ -39,6 +39,30 @@ describe("a cost flow with models that have no price", () => {
   });
   it("names each of a few", () => {
     expect(flow([...priced, rec("unpriced1", "/p0", 5), rec("unpriced2", "/p0", 5)], "cost", price, 3).right.map((x) => x.key)).toEqual(["d", "c", "b", "__other", "unpriced1", "unpriced2"]);
+  });
+});
+
+describe("long names", () => {
+  const bars = (projects: string[]) => html(createElement(BarsChart, { parts: parts(projects.map((p, i) => rec("m", p, 1000 - i)), "project", "total", price, 10), fmt: String, look }));
+  const twins = ["whatsapp-automation-service › agent-1", "whatsapp-automation-service › agent-2", "whatsapp-automation-service"];
+  it("two names that differ only at the end stay apart when cut", () => {
+    for (const shown of [labels(bars(twins), "rlabel"), labels(flowOf(twins.map((p, i) => rec("m", p, 1000 - i))), "nlabel").slice(0, 3)]) {
+      expect(new Set(shown.map((t) => t.replace(/ \d+%$/, ""))).size, shown.join(" | ")).toBe(3);
+      expect(shown[0]).toMatch(/^whats.*….*agent-1/);
+    }
+  });
+  it("a name nothing else is cut like keeps its beginning", () => {
+    expect(labels(bars(["a-very-long-project-name-that-goes-on-and-on", "b"]), "rlabel")[0]).toBe("a-very-long-project-name-t…");
+  });
+  it("a Chinese name takes the room its wide letters need, and its bar starts after it", () => {
+    const name = "人工智能助手项目", out = bars([name, "b"]);
+    expect(labels(out, "rlabel")[0]).toBe(name);
+    expect(Number(/<rect x="([\d.]+)"/.exec(out)![1])).toBeGreaterThanOrEqual(name.length * 12.5);
+    const long = labels(bars([name.repeat(4), "b"]), "rlabel")[0];
+    expect(long.length * 12.5).toBeLessThan(200);
+  });
+  it("never cuts an emoji in half", () => {
+    for (let n = 1; n < 40; n++) for (const t of labels(bars(["x".repeat(n) + "🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬", "b"]), "rlabel")) expect(t).not.toMatch(/\p{Cs}/u);
   });
 });
 

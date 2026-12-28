@@ -11,6 +11,22 @@ export function spread(ys: number[], gap: number, H: number): number[] {
   return out.map((y) => Math.max(gap / 2, y));
 }
 
+/** Chinese, Japanese, Korean and emoji: about twice as wide as a Latin letter. */
+const WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60]|\p{Extended_Pictographic}/u;
+const letterPx = (c: string) => (WIDE.test(c) ? 13 : 6.6);
+/** About how wide a chart label is at its 12.5 px. */
+export const textPx = (t: string) => { let px = 0; for (const c of t) px += letterPx(c); return px; };
+/** As many whole letters from the start as fit `px`. */
+const fitting = (letters: string[], px: number) => { let n = 0; while (n < letters.length && (px -= letterPx(letters[n])) >= -1e-6) n++; return letters.slice(0, n); };
+const room = (px: number) => Math.max(4 * 6.6, px) - 6.6;
+/** Text cut to fit `px`, with an ellipsis. */
+export const clip = (t: string, px: number) => (textPx(t) <= room(px) + 6.6 + 1e-6 ? t : `${fitting([...t], room(px)).join("")}…`);
+/** Texts of one list cut to fit `px`; those the cut would make the same keep their end as well as their start. */
+export function clipAll(texts: string[], px: number): string[] {
+  const cut = texts.map((t) => clip(t, px)), times = new Map<string, number>();
+  for (const c of cut) times.set(c, (times.get(c) ?? 0) + 1);
+  return texts.map((t, i) => (cut[i] === t || times.get(cut[i]) === 1 ? cut[i] : `${fitting([...t], room(px) / 2).join("")}…${fitting([...t].reverse(), room(px) / 2).reverse().join("")}`));
+}
 
 /** Zero up to the first round step past `max`, with about `want` steps between: 0, 2M, 4M, 6M. */
 export function niceTicks(max: number, want: number): number[] {

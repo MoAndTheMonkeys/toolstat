@@ -8,7 +8,7 @@ import { duelView, foldParts, type Burn, type CostMix, type Duel, type DuelMark,
 import { fmtClock, fmtDayShort, fmtTokens, fmtUSD, OTHER, UNATTRIBUTED, type Period } from "@shared/query";
 import type { DashRange } from "@shared/types";
 import { ProjectIcon } from "../icons";
-import { edgeAnchor, gapLine, niceTicks, sparkBars, spread } from "./labels";
+import { clip, clipAll, edgeAnchor, gapLine, niceTicks, sparkBars, spread, textPx } from "./labels";
 import { cellText, costComparable, noteText, responses, unpricedOnly } from "./unpriced";
 
 export type Namer = (g: GroupDim, key: string) => string;
@@ -61,9 +61,6 @@ function useTip() {
 
 /** An axis label without needless cents: $25.00 is $25. */
 const fmtAxis = (t: string) => t.replace(/\.00$/, "");
-
-/** Text cut to fit `px` at about 6.6 px a character (12.5 px UI font), with an ellipsis. */
-const clip = (t: string, px: number) => { const n = Math.max(4, Math.floor(px / 6.6)); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
 
 const hourly = (range: DashRange) => range === "24h" || range === "7d" || range === "today" || range === "week";
 const bucketText = (P: Period, i: number, range: DashRange) => `${fmtDayShort(P.buckets[i].t)}${hourly(range) ? ` ${fmtClock(P.buckets[i].t)}` : ""}`;
@@ -292,7 +289,8 @@ export function FlowChart({ of, m, look }: { of: (limit: number) => Flow; m: Ele
   const LINE = 15;
   const labelYs = (M: Map<string, { y: number; t: number }>) => { const ks = [...M.keys()]; const ys = spread(ks.map((k) => M.get(k)!.y + M.get(k)!.t / 2), LINE, H); return new Map(ks.flatMap((k, j) => (j && ys[j] - ys[j - 1] < LINE - 1 ? [] : [[k, ys[j] + 4] as const]))); };
   const LY = labelYs(L), RY = labelYs(R);
-  const label = (g: "project" | "model", k: string, r: { value: number }) => clip(name(g, k), labW - 14 - 7 * (suffix(r).length + 1));
+  const names = (g: "project" | "model", M: Map<string, { value: number }>) => { const ks = [...M.keys()], cut = clipAll(ks.map((k) => name(g, k)), labW - 14 - 7 * (Math.max(0, ...[...M.values()].map((r) => suffix(r).length)) + 1)); return new Map(ks.map((k, i) => [k, cut[i]])); };
+  const LN = names("project", L), RN = names("model", R);
   const node = (x: number, r: { y: number; h: number; unpriced: number }, fill?: string) => <>
     {r.h > 0 && <rect className="node" x={x} y={r.y} width={nodeW} height={r.h} rx={3} style={fill ? { fill } : undefined} />}
     {r.unpriced > 0 && <rect x={x} y={r.y + r.h} width={nodeW} height={stub} rx={2} fill={hatch.fill} />}
@@ -311,13 +309,13 @@ export function FlowChart({ of, m, look }: { of: (limit: number) => Flow; m: Ele
             {[...L].map(([k, r]) => (
               <g key={k} onPointerEnter={() => setHot(k)} onPointerLeave={() => setHot(null)}>
                 {node(x0, r)}
-                {!look.hide && LY.has(k) && <text className="nlabel" x={x0 - 10} y={LY.get(k)} textAnchor="end" onClick={() => real(k) && pick("project", k)}><title>{`${name("project", k)}${r.unpriced ? ` · ${cellText(r.value || null, r.unpriced, (v) => fmtMeasure(m, v))}` : ""}`}</title>{label("project", k, r)} <tspan className="faint">{suffix(r)}</tspan></text>}
+                {!look.hide && LY.has(k) && <text className="nlabel" x={x0 - 10} y={LY.get(k)} textAnchor="end" onClick={() => real(k) && pick("project", k)}><title>{`${name("project", k)}${r.unpriced ? ` · ${cellText(r.value || null, r.unpriced, (v) => fmtMeasure(m, v))}` : ""}`}</title>{LN.get(k)} <tspan className="faint">{suffix(r)}</tspan></text>}
               </g>
             ))}
             {[...R].map(([k, r]) => (
               <g key={k} onPointerEnter={() => setHot(k)} onPointerLeave={() => setHot(null)}>
                 {node(x1, r, color("model", k))}
-                {!look.hide && RY.has(k) && <text className="nlabel" x={x1 + nodeW + 10} y={RY.get(k)} onClick={() => real(k) && pick("model", k)}><title>{`${name("model", k)}${r.unpriced ? ` · ${cellText(r.value || null, r.unpriced, (v) => fmtMeasure(m, v))}` : ""}`}</title>{label("model", k, r)} <tspan className="faint">{suffix(r)}</tspan></text>}
+                {!look.hide && RY.has(k) && <text className="nlabel" x={x1 + nodeW + 10} y={RY.get(k)} onClick={() => real(k) && pick("model", k)}><title>{`${name("model", k)}${r.unpriced ? ` · ${cellText(r.value || null, r.unpriced, (v) => fmtMeasure(m, v))}` : ""}`}</title>{RN.get(k)} <tspan className="faint">{suffix(r)}</tspan></text>}
               </g>
             ))}
           </svg>
@@ -420,7 +418,7 @@ export function BarsChart({ parts: top, more, whole, fmt, look, sub }: { parts: 
   const rows = parts.length + (everything ? 1 : 0), rowH = everything ? 26 : Math.min(44, H / Math.max(1, rows));
   const text = (p: Part) => cellText(p.value, p.unpriced, fmt);
   const label = (p: Part) => (p.key === OTHER && p.members ? `Other · ${p.members.toLocaleString()} more` : name(g, p.key));
-  const labW = look.hide ? 0 : Math.min(190, Math.max(...parts.map((p) => label(p).length * 6.6 + 12)), w * 0.45);
+  const labW = look.hide ? 0 : Math.min(190, Math.max(...parts.map((p) => textPx(label(p)) + 12)), w * 0.45), cut = clipAll(parts.map(label), labW - 6);
   // The longest scale at which every bar still leaves room for its own value.
   const scale = Math.max(0, Math.min(...parts.flatMap((p) => (p.key === OTHER || !p.value ? [] : [(w - labW - 12 - 6.6 * text(p).length) / (p.value / max)]))));
   const open = (p: Part) => (p.key === OTHER && more ? () => { tip.hide(); setAll(true); } : real(p.key) ? () => pick(g, p.key) : undefined);
@@ -438,8 +436,8 @@ export function BarsChart({ parts: top, more, whole, fmt, look, sub }: { parts: 
               return (
                 <g key={p.key} onPointerMove={(e) => tip.show(e, <><div className="tt">{label(p)}</div><div className="tr">Value<b>{text(p)}</b></div>{folded && more && <div className="tr">Click to list every one</div>}{sub && <div className="tr">{sub(p.key)}</div>}</>)} onPointerLeave={tip.hide}>
                   {folded && more
-                    ? <text className="rlabel rmore" x={0} y={y + rowH / 2 + 4} {...press(open(p)!)}>{look.hide ? `${label(p)}  ${text(p)}` : clip(label(p), labW - 6)}</text>
-                    : !look.hide && <text className="rlabel" x={0} y={y + rowH / 2 + 4} onClick={open(p)}>{clip(label(p), labW - 6)}</text>}
+                    ? <text className="rlabel rmore" x={0} y={y + rowH / 2 + 4} {...press(open(p)!)}>{look.hide ? `${label(p)}  ${text(p)}` : cut[i]}</text>
+                    : !look.hide && <text className="rlabel" x={0} y={y + rowH / 2 + 4} onClick={open(p)}>{cut[i]}</text>}
                   {folded
                     ? !look.hide && <text className="tick num" x={labW} y={y + rowH / 2 + 4}>{text(p)}</text>
                     : <>
