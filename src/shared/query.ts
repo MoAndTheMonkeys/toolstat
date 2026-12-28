@@ -66,6 +66,9 @@ export function fmtTokens(n: number | null): string {
   return String(Math.round(n));
 }
 
+/** A count, written like the amounts beside it whatever language the computer is set to: 1,234. */
+export const fmtCount = (n: number) => n.toLocaleString("en-US");
+
 export function fmtUSD(n: number | null): string {
   if (n == null) return "Unpriced";
   if (n > 0 && n < 0.01) return "<$0.01";

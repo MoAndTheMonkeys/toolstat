@@ -5,7 +5,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } fro
 import { createPortal } from "react-dom";
 import type { DuelAvg, ElementMeasure, GroupDim, HeatCells } from "@shared/dashboards";
 import { duelView, foldParts, type Burn, type CostMix, type Duel, type DuelMark, type Flow, type FlowNode, type HeatSet, type Part, type TableRow, type Totals } from "@shared/dashdata";
-import { fmtClock, fmtDayShort, fmtTokens, fmtUSD, OTHER, UNATTRIBUTED, type Period } from "@shared/query";
+import { fmtClock, fmtCount, fmtDayShort, fmtTokens, fmtUSD, OTHER, UNATTRIBUTED, type Period } from "@shared/query";
 import type { DashRange } from "@shared/types";
 import { ProjectIcon } from "../icons";
 import { clip, clipAll, edgeAnchor, gapLine, niceTicks, sparkBars, spread, textPx } from "./labels";
@@ -417,7 +417,7 @@ export function BarsChart({ parts: top, more, whole, fmt, look, sub }: { parts: 
   const max = Math.max(0, ...parts.map((p) => (p.key === OTHER ? 0 : p.value ?? 0))) || 1;
   const rows = parts.length + (everything ? 1 : 0), rowH = everything ? 26 : Math.min(44, H / Math.max(1, rows));
   const text = (p: Part) => cellText(p.value, p.unpriced, fmt);
-  const label = (p: Part) => (p.key === OTHER && p.members ? `Other · ${p.members.toLocaleString()} more` : name(g, p.key));
+  const label = (p: Part) => (p.key === OTHER && p.members ? `Other · ${fmtCount(p.members)} more` : name(g, p.key));
   const labW = look.hide ? 0 : Math.min(190, Math.max(...parts.map((p) => textPx(label(p)) + 12)), w * 0.45), cut = clipAll(parts.map(label), labW - 6);
   // The longest scale at which every bar still leaves room for its own value.
   const scale = Math.max(0, Math.min(...parts.flatMap((p) => (p.key === OTHER || !p.value ? [] : [(w - labW - 12 - 6.6 * text(p).length) / (p.value / max)]))));
@@ -461,14 +461,14 @@ export function BarsChart({ parts: top, more, whole, fmt, look, sub }: { parts: 
 /** A tile's dollars: from $1,000 the cents only make the figure harder to read. */
 const tileUSD = (v: number) => (v >= 1000 ? `$${Math.round(v).toLocaleString("en-US")}` : fmtUSD(v));
 const ESTIMATE = "API-equivalent estimate, not your bill";
-const leftOut = (n: number) => `${n.toLocaleString()} unpriced ${n === 1 ? "response" : "responses"} not included`;
+const leftOut = (n: number) => `${fmtCount(n)} unpriced ${n === 1 ? "response" : "responses"} not included`;
 
 export function Kpis({ cur, prev, comparable, why }: { cur: Totals; prev: Totals; comparable: boolean; why: string }) {
   const delta = (k: "tokens" | "cost" | "responses" | "output") => <Delta a={cur[k]} b={prev[k]} comparable={comparable} why={why} />;
   const items = [
     { k: "Tokens", v: fmtTokens(cur.tokens), d: delta("tokens") },
-    { k: "Est. cost", v: unpricedOnly(cur) ? "Unpriced" : tileUSD(cur.cost), d: costComparable(cur, prev) ? delta("cost") : null, note: cur.unpriced ? `${cur.unpriced.toLocaleString()} unpriced` : "Not your bill", title: cur.unpriced ? leftOut(cur.unpriced) : ESTIMATE },
-    { k: "Responses", v: cur.responses.toLocaleString(), d: delta("responses") },
+    { k: "Est. cost", v: unpricedOnly(cur) ? "Unpriced" : tileUSD(cur.cost), d: costComparable(cur, prev) ? delta("cost") : null, note: cur.unpriced ? `${fmtCount(cur.unpriced)} unpriced` : "Not your bill", title: cur.unpriced ? leftOut(cur.unpriced) : ESTIMATE },
+    { k: "Responses", v: fmtCount(cur.responses), d: delta("responses") },
     { k: "Output", v: fmtTokens(cur.output), d: delta("output") },
   ];
   return (
@@ -545,14 +545,14 @@ const TOKEN_TYPE = { input: "Uncached input", cacheRead: "Cache read", cacheWrit
 
 /** Estimated cost per token type, largest first, under the blended price per million priced tokens. */
 export function CostMixChart({ m, look }: { m: CostMix; look: Look }) {
-  if (!m.tokens) return <div className="cempty">{m.unpriced ? `Only unpriced responses: ${m.unpriced.toLocaleString()}.` : "No priced usage in this range."}</div>;
+  if (!m.tokens) return <div className="cempty">{m.unpriced ? `Only unpriced responses: ${fmtCount(m.unpriced)}.` : "No priced usage in this range."}</div>;
   const share = (v: number) => (m.cost ? ratio(v / m.cost) : "0%");
   const perM = (cost: number, tokens: number) => (tokens ? `${fmtUSD((cost / tokens) * 1e6)} per million` : "no tokens");
   const bars: Part[] = m.parts.filter((p) => p.cost > 0 || p.tokens > 0).map((p) => ({ key: p.type, value: p.cost, unpriced: 0 }));
   const of = (k: string) => m.parts.find((p) => p.type === k)!;
   return (
     <div className="costmix">
-      <div className="cmhead" title={m.unpriced ? `${m.unpriced.toLocaleString()} unpriced responses not included` : undefined}><b className="num">{perM(m.cost, m.tokens)}</b><span className="faint"> tokens · {fmtTokens(m.tokens)} priced{m.unpriced ? ` · ${m.unpriced.toLocaleString()} unpriced` : ""}</span></div>
+      <div className="cmhead" title={m.unpriced ? `${fmtCount(m.unpriced)} unpriced responses not included` : undefined}><b className="num">{perM(m.cost, m.tokens)}</b><span className="faint"> tokens · {fmtTokens(m.tokens)} priced{m.unpriced ? ` · ${fmtCount(m.unpriced)} unpriced` : ""}</span></div>
       <BarsChart whole parts={bars} fmt={(v) => `${fmtUSD(v)} · ${share(v)}`} look={{ ...look, name: (_g, k) => TOKEN_TYPE[k as keyof typeof TOKEN_TYPE] ?? k, color: () => "var(--accent)", pick: () => {} }}
         sub={(k) => `${fmtTokens(of(k).tokens)} tokens · ${perM(of(k).cost, of(k).tokens)}`} />
     </div>
@@ -584,8 +584,8 @@ export function TableChart({ rows, g, look }: { rows: TableRow[]; g: GroupDim; l
               <td className="r num">{fmtTokens(r.tokens)}</td><td className="r num c-out">{fmtTokens(r.output)}</td>
               <td className="r num c-cache">{r.cacheRead == null ? none("These responses do not report cache reads", "Not reported") : <>{fmtTokens(r.cacheRead)}{r.cacheShare != null && <span className="faint" title={r.cacheUnreported ? `${responses(r.cacheUnreported)} not counted: they do not report cache reads` : undefined}> {ratio(r.cacheShare)}{r.cacheUnreported > 0 && "*"}</span>}</>}</td>
               <td className="r num c-size">{r.typical == null ? none("This tool records whole turns or sessions, not single responses", "Not recorded") : <>{fmtTokens(r.typical)}<span className="faint">, {fmtTokens(r.large)}</span></>}</td>
-              <td className="r num">{r.cost == null ? none("These responses use a model with no public price", "Unpriced") : <>{fmtUSD(r.cost)}{r.unpriced > 0 && <span className="faint" title={leftOut(r.unpriced)}> + {r.unpriced.toLocaleString()} unpriced</span>}</>}</td>
-              <td className="r num c-resp">{r.responses.toLocaleString()}</td>
+              <td className="r num">{r.cost == null ? none("These responses use a model with no public price", "Unpriced") : <>{fmtUSD(r.cost)}{r.unpriced > 0 && <span className="faint" title={leftOut(r.unpriced)}> + {fmtCount(r.unpriced)} unpriced</span>}</>}</td>
+              <td className="r num c-resp">{fmtCount(r.responses)}</td>
               <td className="c-share"><span className="share"><i style={{ width: `${Math.max(1, r.share * 100)}%`, background: color(g, r.key) }} /></span><span className="faint num"> {tenths(r.share)}</span></td>
             </tr>
           ))}

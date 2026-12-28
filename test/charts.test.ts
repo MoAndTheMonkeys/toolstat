@@ -2,14 +2,15 @@
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { flow, parts, table } from "../src/shared/dashdata";
+import { flow, parts, table, totals } from "../src/shared/dashdata";
 import { fmtTokens, period } from "../src/shared/query";
 import type { ModelPrice, UsageRecord } from "../src/shared/types";
 import { box } from "./sized";
 
 vi.mock("react", async (real) => (await import("./sized")).sized(await real()));
 (globalThis as any).window = { toolstat: {} };
-const { BarsChart, FlowChart, fmtMeasure, TableChart, TimeChart } = await import("../src/renderer/src/dash/charts");
+const { BarsChart, FlowChart, fmtMeasure, Kpis, TableChart, TimeChart } = await import("../src/renderer/src/dash/charts");
+const { cellText, noteText } = await import("../src/renderer/src/dash/unpriced");
 
 beforeEach(() => { process.env.TZ = "UTC"; box.w = 700; box.h = 250; });
 const PRICE: ModelPrice = { input: 1e-6, output: 2e-6, cacheRead: 1e-7, cacheWrite: 1e-6, cacheWrite1h: 2e-6 };
@@ -61,6 +62,17 @@ describe("small amounts of money", () => {
 describe("numbers", () => {
   it("rounds up to the next unit: 1M, not 1000K", () => {
     expect([999, 999_499, 999_500, 999_999, 999_999_999, 12_345].map(fmtTokens)).toEqual(["999", "999K", "1M", "1M", "1B", "12.3K"]);
+  });
+  it("counts read the same way as amounts on a computer set to another language", () => {
+    const real = Number.prototype.toLocaleString;
+    Number.prototype.toLocaleString = function (l?: Intl.LocalesArgument, o?: Intl.NumberFormatOptions) { return real.call(this, l ?? "de-DE", o); };
+    try {
+      const t = totals(Array.from({ length: 1234 }, () => rec("m", "/a", 1e6)), price), un = totals(Array.from({ length: 1234 }, () => rec("unpriced", "/a", 1)), price);
+      expect(html(createElement(Kpis, { cur: t, prev: t, comparable: true, why: "" }))).toContain(">1,234<");
+      expect(html(createElement(Kpis, { cur: un, prev: un, comparable: true, why: "" }))).toContain("1,234 unpriced");
+      expect(html(createElement(TableChart, { rows: table([...Array(1234)].map(() => rec("m", "/a", 1)), "project", price), g: "project", look }))).toContain(">1,234<");
+      expect(cellText(null, 1234, String) + noteText([{ model: "m", responses: 1234 }], look.name, false)).not.toContain("1.234");
+    } finally { Number.prototype.toLocaleString = real; }
   });
 });
 

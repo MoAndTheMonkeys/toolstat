@@ -10,7 +10,7 @@ import {
   type Dashboard, type DashElement, type DuelAvg, type ElementKind, type ElementMeasure, type HeatCells, type ElWidth, type GroupDim, type Scope,
 } from "@shared/dashboards";
 import { burn, costMix, duel, facets, flow, heat, parts, readWritten, scopeOf, selectShared, series, spark, table, totals, unpricedModels, type Price } from "@shared/dashdata";
-import { fmtDate, fmtDayShort, fmtTokens, OTHER, period, RANGES, UNATTRIBUTED } from "@shared/query";
+import { fmtCount, fmtDate, fmtDayShort, fmtTokens, OTHER, period, RANGES, UNATTRIBUTED } from "@shared/query";
 import { limitLines } from "@shared/limit-rows";
 import { LIMIT_TOOLS, sourceTool, TOOL_NAMES, type AppSnapshot, type DashRange, type LimitSourceId, type LimitToolId, type ToolId, type UsageRecord } from "@shared/types";
 import { ProjectIcon } from "../icons";
@@ -375,7 +375,7 @@ function chart(e: DashElement, sel: Selection, scope: Scope, range: DashRange, r
     case "kpis": { const a = totals(cur, price), b = totals(prev, price); return () => <Kpis cur={a} prev={b} comparable={comparable} why={why} />; }
     case "number": {
       const a = totals(cur, price), b = totals(prev, price), k = measure === "total" ? "tokens" : measure, line = spark(cur, P, measure, price);
-      return () => <NumberTile value={k === "cost" && unpricedOnly(a) ? "Unpriced" : fmt(a[k])} label={e.title ? `${MEASURE_LABEL[measure]}, ${RANGES[range].label.toLowerCase()}` : RANGES[range].label} note={k === "cost" && a.unpriced ? `${a.unpriced.toLocaleString()} unpriced responses not included` : undefined}
+      return () => <NumberTile value={k === "cost" && unpricedOnly(a) ? "Unpriced" : fmt(a[k])} label={e.title ? `${MEASURE_LABEL[measure]}, ${RANGES[range].label.toLowerCase()}` : RANGES[range].label} note={k === "cost" && a.unpriced ? `${fmtCount(a.unpriced)} unpriced responses not included` : undefined}
         delta={k === "cost" && !costComparable(a, b) ? null : <Delta a={a[k]} b={b[k]} comparable={comparable} why={why} />} spark={line} />;
     }
     case "activity": { const s = series(cur, P, group, measure, price, LIMIT); return (look) => <TimeChart data={{ ...s, range }} fmt={fmt} look={look} aria={`Usage over time, stacked by ${by}`} />; }
