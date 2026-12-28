@@ -21,6 +21,12 @@ function withFake(mode: string) {
 const rows = (s: LimitState) => (s.kind === "rows" ? s.windows.map((w) => [w.label, Math.round(w.usedPercent! * 100) / 100, w.resetsAt]) : s.kind);
 
 describe("Kimi Code limits (fake kimi web)", () => {
+  it("does not follow a redirect away from Kimi's usage page", async () => {
+    const f = withFake("redirect");
+    const result = await readKimiLimits(fake("kimi"), f.cwd, 10_000);
+    expect(f.lines("REQ ")).toEqual(["GET /api/v1/oauth/usage auth-ok"]);
+    expect(result.state.kind).toBe("error");
+  });
   it("reports a missing Kimi command without waiting for the server timeout", async () => {
     const f = withFake("rows");
     const r = await readKimiLimits(join(f.cwd, "no-kimi-here"), f.cwd, 1500);
