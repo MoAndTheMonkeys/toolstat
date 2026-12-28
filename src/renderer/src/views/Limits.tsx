@@ -110,7 +110,7 @@ export function ToolLimits({ snap, id, source, account, now, compact, refresh }:
   const bare = compact && !!account;
   const step = last && last.state.kind !== "rows" ? nextStep(source, last.state) : null;
   if (!windows.length) {
-    const none = shown ? `${TOOL_NAMES[id]} reported no limit windows.` : "Not checked yet.";
+    const none = shown ? `${TOOL_NAMES[id]} reported no limit windows.` : st.nextCheckAt != null && st.nextCheckAt <= now + 60e3 ? "Not checked yet. Toolstat asks within a minute." : "Not checked yet.";
     return (
       <section className="ltool"><div className="lrow stepped">
         <span className="lwho"><Who tool={id} account={account} bare={bare} /></span>
