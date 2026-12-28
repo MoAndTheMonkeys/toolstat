@@ -236,6 +236,12 @@ describe("a hub that doesn't answer at start", () => {
 });
 
 describe("hub failures, in plain words and without the key", () => {
+  it("closes an unused reply before trying the older address, and closes a refusal too", async () => {
+    let closed = 0;
+    const f: HubFetch = async (url) => new Response(new ReadableStream({ cancel() { closed++; } }), { status: url.includes("/v8/") ? 404 : 401 });
+    await expect(listHubAccounts(HUB, f)).rejects.toThrow(/refused/);
+    expect(closed).toBe(2);
+  });
   const errors: string[] = [];
   const failure = async (p: Promise<unknown>) => { const e = await p.then(() => null, (x: Error) => x.message); errors.push(String(e)); return e; };
 

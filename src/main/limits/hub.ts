@@ -11,7 +11,7 @@ import { normalizeCodexLimits } from "./codex";
 import { normalizeGrokBilling } from "./grok";
 import { normalizeKimiUsage } from "./kimi";
 
-export type HubFetch = (url: string, init: { method: "GET" | "POST"; headers: Record<string, string>; body?: string; redirect: "error"; signal: AbortSignal }) => Promise<{ status: number; json(): Promise<unknown> }>;
+export type HubFetch = (url: string, init: { method: "GET" | "POST"; headers: Record<string, string>; body?: string; redirect: "error"; signal: AbortSignal }) => Promise<{ status: number; body?: ReadableStream<Uint8Array> | null; json(): Promise<unknown> }>;
 export interface Hub { url: string; key: string }
 /** A listed account with what reading it needs; only its `HubAccount` part leaves the main process. */
 export interface HubEntry extends HubAccount { authIndex: string; email?: string; chatgptAccountId?: string; projectId?: string; seeded?: true }
@@ -105,7 +105,7 @@ export async function hubCall(hub: Hub, path: string, body: unknown, f: HubFetch
   const timeout = AbortSignal.timeout(TIMEOUT_MS);
   const send = async (address: string) => {
     try {
-      return await f(new URL(address, hub.url).toString(), {
+      const response = await f(new URL(address, hub.url).toString(), {
         method: body === undefined ? "GET" : "POST",
         headers: { Authorization: `Bearer ${hub.key}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -113,6 +113,8 @@ export async function hubCall(hub: Hub, path: string, body: unknown, f: HubFetch
         redirect: "error",
         signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       });
+      if (response.status < 200 || response.status >= 300) void response.body?.cancel().catch(() => {});
+      return response;
     } catch (e) {
       if (timeout.aborted) throw new HubError(`The hub didn't answer within ${TIMEOUT_MS / 1000} seconds.`);
       const code = (e as { cause?: { code?: unknown } })?.cause?.code;
