@@ -124,12 +124,13 @@ let toolsReady: Promise<void> | null = null;
 
 function discoverTools(ids = TOOL_IDS): Promise<void> {
   toolsReady = (async () => {
-    await readUserEnv();
+    // Neither a shell nor a tool that this computer cannot start may keep the others from being read.
+    await readUserEnv().catch((e: Error) => log.write("warn", "user-env", { error: e.message }));
     await offerNewFolders();
     // The variables just read can name another folder as a tool's own.
     readSignIns();
     await Promise.all(ids.map(async (t) => {
-      const info = await findTool(t);
+      const info = await findTool(t).catch((e: Error) => { log.write("warn", "tool-version", { tool: t, error: e.message }); return seenTool(t); });
       if (toolOverride[t]) Object.assign(info, { found: true, path: toolOverride[t] });
       tools[t] = info;
     }));
