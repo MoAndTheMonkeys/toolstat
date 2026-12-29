@@ -4,8 +4,6 @@
   :root {
     --sans: "Inter Display", "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", "SF Pro Display", -apple-system, system-ui, Ubuntu, Cantarell, sans-serif;
     --mono: "Cascadia Mono", ui-monospace, "SFMono-Regular", "DejaVu Sans Mono", Menlo, monospace;
-    /* The logo keeps its own colours in both themes (build/icon.svg). */
-    --brand: #12309c; --on-brand: #fff; --brand-hill: #5b8cff;
     --r: 18px; --r-lg: 22px;
     --ease: cubic-bezier(.16, 1, .3, 1);
     --pad: 28px; --gap: 16px; --bar: 56px;
@@ -60,12 +58,20 @@
   @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
   @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
   @keyframes spin { to { transform: rotate(360deg); } }
+  /* The logo's eye: once along its dial and a blink, or round and round while the app loads. */
+  @keyframes look { 0%,8% { transform:none } 11% { transform:translate(0px,0px) } 18% { transform:translate(-43.3px,17.9px) } 25% { transform:translate(-43.3px,17.9px) } 32% { transform:translate(-34.3px,-8.1px) } 39% { transform:translate(-34.3px,-8.1px) } 46% { transform:translate(-3.3px,-12.1px) } 57% { transform:translate(-3.3px,-12.1px) } 64% { transform:none } 100% { transform:none } }
+  @keyframes blink { 0%, 82%, 88%, 100% { transform: none; } 85% { transform: scaleY(.14); } }
+  @keyframes search { 0% { transform:translate(-17.3px,-12.1px) } 12.5% { transform:translate(-0.3px,-5.1px) } 25% { transform:translate(6.7px,11.9px) } 37.5% { transform:translate(-0.3px,28.9px) } 50% { transform:translate(-17.3px,35.9px) } 62.5% { transform:translate(-34.3px,28.9px) } 75% { transform:translate(-41.3px,11.9px) } 87.5% { transform:translate(-34.3px,-5.1px) } 100% { transform:translate(-17.3px,-12.1px) } }
   @keyframes grow { from { transform: scaleX(0); } to { transform: none; } }
 
   /* Boot */
+  .logo { display: block; }
+  .logo .lid { transform-box: fill-box; transform-origin: center; animation: blink 4s linear; }
+  .logo .eye { animation: look 4s cubic-bezier(.3, .9, .3, 1); }
   .boot { flex: 1; display: grid; place-items: center; }
-  .boot .mark { width: 44px; height: 44px; border-radius: 12px; background: var(--brand); display: grid; place-items: center; animation: fade 1.2s var(--ease) infinite alternate; }
-  .boot .mark svg { width: 24px; height: 24px; color: var(--on-brand); }
+  .boot .logo { width: 56px; height: 56px; }
+  .boot .logo .eye { animation: search 1.4s linear infinite; }
+  .boot .logo .lid { animation: none; }
 
   /* Shell: content above, a slim bottom bar that hides in focus mode. */
   .shell { flex: 1; display: flex; flex-direction: column; min-height: 0; }
@@ -75,8 +81,7 @@
   .upbar { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: var(--accent-soft); border-bottom: 1px solid var(--line); font-size: 13px; }
   .uptext { flex: 1; min-width: 0; }
   .bar { height: var(--bar); flex: none; display: flex; align-items: center; gap: 6px; padding: 0 12px; border-top: 1px solid var(--line); background: var(--barbg); z-index: 30; transition: transform .45s var(--ease), opacity .3s var(--ease); }
-  .bar .mark { width: 26px; height: 26px; border-radius: 8px; background: var(--brand); display: grid; place-items: center; flex: none; margin-right: 6px; }
-  .bar .mark svg { width: 18px; height: 18px; color: var(--on-brand); }
+  .bar .logo { width: 28px; height: 28px; flex: none; margin-right: 6px; }
   .tabs { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
   .tab { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 10px; color: var(--muted); white-space: nowrap; transition: background .3s var(--ease), color .3s var(--ease); position: relative; }
   .tab svg { width: 15px; height: 15px; }
@@ -479,8 +484,7 @@
   .onboard > * { width: min(980px, 100%); }
   .obhero { position: relative; margin-bottom: 26px; }
   .onboard .obhero::before { left: -18px; top: -10px; }
-  .obmark { width: 54px; height: 54px; border-radius: 15px; background: var(--brand); display: grid; place-items: center; margin-bottom: 24px; box-shadow: 0 18px 50px color-mix(in srgb, var(--brand) 45%, transparent); }
-  .obmark svg { width: 34px; height: 34px; color: var(--on-brand); }
+  .obhero .logo { width: 64px; height: 64px; margin-bottom: 24px; }
   .obhero h1 { font-size: clamp(36px, 5vw, 64px); font-weight: 300; letter-spacing: -.05em; line-height: 1; margin: 0 0 22px; }
   .obhero p { font-size: 16px; color: var(--muted); max-width: 64ch; margin: 0; }
   .obstarters { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
