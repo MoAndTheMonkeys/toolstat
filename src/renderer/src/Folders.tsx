@@ -155,7 +155,7 @@ export function Onboarding({ snap, done }: { snap: AppSnapshot; done: (patch: Pa
   return (
     <main className="onboard">
       <div className="obhero">
-        <span className="obmark" aria-hidden="true">{Icon.brand}</span>
+        {Icon.brand}
         <h1>{found.length ? "Your coding tools, at a glance." : "No coding tool found yet."}</h1>
         {found.length ? <>
           <ul className="chips obfound" aria-label="Found on this computer">{found.map((t) => <li key={t} className={off.has(t) ? "off" : ""}><Glyph tool={t} />{TOOL_NAMES[t]}</li>)}</ul>

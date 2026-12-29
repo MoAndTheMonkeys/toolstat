@@ -1,4 +1,4 @@
-<img src="build/icon.svg" alt="" width="96">
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="build/icon.svg"><img src="docs/images/icon-animated.svg" alt="" width="96"></picture>
 
 # Toolstat
 

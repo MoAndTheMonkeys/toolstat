@@ -55,7 +55,7 @@ function useNow(stepMs: number): [number, () => void] {
 export function App() {
   const snap = useSnapshot();
   useLook(snap?.settings);
-  if (!snap) return <div className="boot"><span className="mark">{Icon.brand}</span></div>;
+  if (!snap) return <div className="boot">{Icon.brand}</div>;
   return snap.settings.folders === null
     ? <Onboarding snap={snap} done={async (patch) => { await api.setSettings(patch); }} />
     : <Shell snap={snap} />;
@@ -203,7 +203,7 @@ function Shell({ snap }: { snap: AppSnapshot }) {
 
       {focus && !full && <div className="peekzone" onPointerEnter={() => setPeek(true)} aria-hidden="true" />}
       <nav className="bar" aria-label="Pages" onPointerLeave={() => setPeek(false)}>
-        <span className="mark" aria-hidden="true">{Icon.brand}</span>
+        {Icon.brand}
         <div className="tabs">
           {tab("limits", 0, "Limits", Icon.limits)}
           {dashboards.slice(0, 8).map((d, i) => tab(d.id, i + 1, d.name))}
