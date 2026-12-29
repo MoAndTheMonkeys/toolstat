@@ -1,5 +1,12 @@
 # What's new
 
+## 0.6.4
+
+Toolstat has a new logo: a gauge with one eye.
+
+- The eye follows the dial once when the app opens, and circles while it loads. It stays still when motion is set to reduced, in Settings or in your system.
+- Nothing else changed: your limits, costs and settings stay as they are.
+
 ## 0.6.3
 
 On a Mac, the window no longer stays empty when macOS asks for your password.
