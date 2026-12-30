@@ -155,8 +155,8 @@ export function Onboarding({ snap, done }: { snap: AppSnapshot; done: (patch: Pa
   return (
     <main className="onboard">
       <div className="obhero">
-        {Icon.brand}
-        <h1>{found.length ? "Your coding tools, at a glance." : "No coding tool found yet."}</h1>
+        <div className="obbrand">{Icon.brand}<h1>Toolstat</h1></div>
+        <h2>{found.length ? "Your coding tools, at a glance." : "No coding tool found yet."}</h2>
         {found.length ? <>
           <ul className="chips obfound" aria-label="Found on this computer">{found.map((t) => <li key={t} className={off.has(t) ? "off" : ""}><Glyph tool={t} />{TOOL_NAMES[t]}</li>)}</ul>
           <p>{on.length === 0 ? "Everything is unticked, so Start reads nothing." : <>Start {[read.length && `reads the token counts in the history of ${names(read)}`, asked.length && `asks ${names(asked)} for your limits with the sign-in you already have`].filter(Boolean).join(", and ")}.</>} No message is sent, no model is called and nothing is uploaded.</p>
@@ -182,6 +182,7 @@ export function Onboarding({ snap, done }: { snap: AppSnapshot; done: (patch: Pa
         {!found.length && <button className="btn" disabled={looked === "looking"} onClick={lookAgain}>{looked === "looking" ? "Checking…" : "Check again"}</button>}
         <button className={`btn big ${found.length ? "primary" : "ghost"}`} disabled={busy} onClick={() => void start()}>{found.length ? "Start" : "Open Toolstat anyway"}</button>
       </div>
+      <p className="maker">Made by MO and The Monkeys</p>
     </main>
   );
 }

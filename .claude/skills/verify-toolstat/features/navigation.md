@@ -1,9 +1,10 @@
 # Pages and keys
 
-A slim bottom bar lists Limits, up to 8 dashboards, New, and the buttons for history refresh, focus mode, full screen and Settings. Keys switch pages without the mouse, and the app reopens on the last page.
+A slim bottom bar starts with the logo and the app's name, which lead to Limits, then lists Limits, up to 8 dashboards, New, and the buttons for history refresh, focus mode, full screen and Settings. Keys switch pages without the mouse, and the app reopens on the last page.
 
 ## Sub-features
 
+- `nav-home` click the logo or the name, `nav.bar .home`: Limits opens.
 - `nav-tabs` click a tab in `nav.bar[aria-label="Pages"]`.
 - `nav-digits` `1` to `9` outside text fields; `Alt+1` to `9` anywhere, never AltGr.
 - `nav-cycle` `Ctrl+Tab`, and `Ctrl+Shift+Tab` backwards, through the pages and Settings.

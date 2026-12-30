@@ -203,7 +203,7 @@ function Shell({ snap }: { snap: AppSnapshot }) {
 
       {focus && !full && <div className="peekzone" onPointerEnter={() => setPeek(true)} aria-hidden="true" />}
       <nav className="bar" aria-label="Pages" onPointerLeave={() => setPeek(false)}>
-        {Icon.brand}
+        <button className="home" onClick={() => setPage("limits")} title="Go to Limits">{Icon.brand}<b>Toolstat</b></button>
         <div className="tabs">
           {tab("limits", 0, "Limits", Icon.limits)}
           {dashboards.slice(0, 8).map((d, i) => tab(d.id, i + 1, d.name))}
