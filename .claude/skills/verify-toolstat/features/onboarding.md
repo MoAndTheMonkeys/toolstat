@@ -1,6 +1,6 @@
 # First run
 
-One screen. Until Start no tool is run, no file is opened and nothing is downloaded: the app only checks which commands and folders exist. The screen names what it found, says what Start reads and which tools it asks, and has one Start button. Start saves the choice and opens Limits.
+One screen. Until Start no tool is run, no file is opened and nothing is downloaded: the app only checks which commands and folders exist. The screen opens with the logo and the app's name, names what it found, says what Start reads and which tools it asks, and has one Start button. Start saves the choice and opens Limits.
 
 ## Sub-features
 

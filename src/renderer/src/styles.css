@@ -1,12 +1,14 @@
   /* Deep navy-black, ice white, large light type, thin crosshair marks, one eased
      motion everywhere. Data colours are fixed per provider (shared/colors.ts); the accent is for selection.
+     --brand is the logo's own blue, for the main button; --accent is the same blue as text and lines, darker on light.
      A set-once, full-screen app: the bottom bar and every control can hide (focus mode). */
   :root {
     --sans: "Inter Display", "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", "SF Pro Display", -apple-system, system-ui, Ubuntu, Cantarell, sans-serif;
     --mono: "Cascadia Mono", ui-monospace, "SFMono-Regular", "DejaVu Sans Mono", Menlo, monospace;
     --r: 18px; --r-lg: 22px;
     --ease: cubic-bezier(.16, 1, .3, 1);
-    --pad: 28px; --gap: 16px; --bar: 56px;
+    --pad: 28px; --gap: 16px; --bar: 64px;
+    --brand: #70afff; --on-brand: #07080c;
   }
   :root[data-density="compact"] { --pad: 16px; --r-lg: 16px; }
   :root[data-theme="dark"] {
@@ -14,24 +16,24 @@
     --bg: #07080c; --panel: #0e1119; --panel-2: #141824; --sel: rgba(255, 255, 255, .055);
     --line: rgba(255, 255, 255, .075); --line-2: rgba(255, 255, 255, .15); --plus: rgba(255, 255, 255, .3);
     --text: #f2f4fa; --muted: #a2a9bb; --faint: #737a8f;
-    --accent: #5b7cff; --accent-soft: rgba(91, 124, 255, .17); --on-accent: #fff;
+    --accent: var(--brand); --accent-soft: rgba(112, 175, 255, .16); --on-accent: var(--on-brand);
     --s7: #596075;
     --warn: #ffc163; --warn-bg: rgba(255, 193, 99, .09); --bad: #ff7a6b; --bad-bg: rgba(255, 122, 107, .09); --ok: #5fdcae;
     --hatch: rgba(255, 255, 255, .05); --shadow: 0 24px 60px rgba(0, 0, 0, .55);
     --tip: #0c0e16; --barbg: #0a0c12;
-    --g1: rgba(52, 84, 255, .18); --g2: rgba(234, 122, 59, .10); --g3: rgba(18, 184, 134, .10);
+    --g1: rgba(112, 175, 255, .16); --g2: rgba(234, 122, 59, .10); --g3: rgba(18, 184, 134, .10);
   }
   :root[data-theme="light"] {
     color-scheme: light;
     --bg: #f2f3f7; --panel: #ffffff; --panel-2: #f5f6f9; --sel: rgba(10, 13, 22, .05);
     --line: rgba(10, 13, 30, .08); --line-2: rgba(10, 13, 30, .17); --plus: rgba(10, 13, 30, .3);
     --text: #0a0d16; --muted: #4c5367; --faint: #6f7689;
-    --accent: #1f3df0; --accent-soft: rgba(31, 61, 240, .1); --on-accent: #fff;
+    --accent: #1a62c4; --accent-soft: rgba(112, 175, 255, .2); --on-accent: #fff;
     --s7: #a4aab9;
     --warn: #a86400; --warn-bg: rgba(217, 130, 0, .1); --bad: #c8382a; --bad-bg: rgba(200, 56, 42, .08); --ok: #0b8a63;
     --hatch: rgba(10, 13, 30, .05); --shadow: 0 24px 60px rgba(20, 26, 60, .14);
     --tip: #fff; --barbg: #fcfcfd;
-    --g1: rgba(31, 61, 240, .09); --g2: rgba(234, 122, 59, .08); --g3: rgba(18, 184, 134, .07);
+    --g1: rgba(112, 175, 255, .2); --g2: rgba(234, 122, 59, .08); --g3: rgba(18, 184, 134, .07);
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
@@ -69,7 +71,7 @@
   .logo .lid { transform-box: fill-box; transform-origin: center; animation: blink 4s linear; }
   .logo .eye { animation: look 4s cubic-bezier(.3, .9, .3, 1); }
   .boot { flex: 1; display: grid; place-items: center; }
-  .boot .logo { width: 56px; height: 56px; }
+  .boot .logo { width: 112px; height: 112px; }
   .boot .logo .eye { animation: search 1.4s linear infinite; }
   .boot .logo .lid { animation: none; }
 
@@ -81,7 +83,10 @@
   .upbar { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: var(--accent-soft); border-bottom: 1px solid var(--line); font-size: 13px; }
   .uptext { flex: 1; min-width: 0; }
   .bar { height: var(--bar); flex: none; display: flex; align-items: center; gap: 6px; padding: 0 12px; border-top: 1px solid var(--line); background: var(--barbg); z-index: 30; transition: transform .45s var(--ease), opacity .3s var(--ease); }
-  .bar .logo { width: 28px; height: 28px; flex: none; margin-right: 6px; }
+  .home { flex: none; display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 12px 0 4px; margin-right: 4px; border-radius: 12px; transition: background .3s var(--ease); }
+  .home:hover { background: var(--sel); }
+  .home .logo { width: 40px; height: 40px; }
+  .home b { font-size: 18px; font-weight: 600; letter-spacing: -.03em; }
   .tabs { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
   .tab { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 10px; color: var(--muted); white-space: nowrap; transition: background .3s var(--ease), color .3s var(--ease); position: relative; }
   .tab svg { width: 15px; height: 15px; }
@@ -96,7 +101,8 @@
   .focusmode .bar { position: fixed; left: 0; right: 0; bottom: 0; transform: translateY(100%); opacity: 0; }
   .focusmode.peek .bar { transform: none; opacity: 1; }
   .peekzone { position: fixed; left: 0; right: 0; bottom: 0; height: 8px; z-index: 29; }
-  @media (max-width: 760px) { .tlabel { max-width: 9ch; } .bar .status { display: none; } }
+  @media (max-width: 760px) { .tlabel { max-width: 9ch; } .bar .status { display: none; } .home { gap: 8px; padding-right: 8px; margin-right: 0; } .home .logo { width: 32px; height: 32px; } .home b { font-size: 15px; } }
+  @media (max-width: 600px) { .home { padding: 0 4px; } .home b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } } /* the tabs need the room */
 
   /* Controls */
   .seg { display: inline-flex; background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 3px; flex-wrap: wrap; }
@@ -109,8 +115,8 @@
   .btn:hover { border-color: var(--text); }
   .btn:active { transform: scale(.97); }
   .btn[aria-pressed="true"] { background: var(--sel); }
-  .btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 550; }
-  .btn.primary:hover { box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 40%, transparent); }
+  .btn.primary { background: var(--brand); color: var(--on-brand); border-color: var(--brand); font-weight: 550; }
+  .btn.primary:hover { box-shadow: 0 8px 24px color-mix(in srgb, var(--brand) 40%, transparent); }
   .btn.big { padding: 12px 24px; font-size: 15px; }
   .btn.ghost { border-color: transparent; color: var(--muted); }
   .btn.ghost:hover { color: var(--text); background: var(--sel); }
@@ -484,8 +490,10 @@
   .onboard > * { width: min(980px, 100%); }
   .obhero { position: relative; margin-bottom: 26px; }
   .onboard .obhero::before { left: -18px; top: -10px; }
-  .obhero .logo { width: 64px; height: 64px; margin-bottom: 24px; }
-  .obhero h1 { font-size: clamp(36px, 5vw, 64px); font-weight: 300; letter-spacing: -.05em; line-height: 1; margin: 0 0 22px; }
+  .obbrand { display: flex; align-items: center; gap: clamp(16px, 2.6vw, 34px); margin-bottom: 38px; }
+  .obbrand .logo { width: clamp(88px, 16vw, 176px); height: auto; flex: none; }
+  .obbrand h1 { font-size: clamp(44px, 9vw, 104px); font-weight: 600; letter-spacing: -.055em; line-height: 1; margin: 0; }
+  .obhero h2 { font-size: clamp(24px, 2.8vw, 34px); font-weight: 400; letter-spacing: -.035em; line-height: 1.15; margin: 0 0 18px; }
   .obhero p { font-size: 16px; color: var(--muted); max-width: 64ch; margin: 0; }
   .obstarters { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
   .obstarter { text-align: left; display: grid; gap: 6px; padding: 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); transition: border-color .3s var(--ease), transform .4s var(--ease); }
@@ -496,6 +504,8 @@
   .obfound { margin: 0 0 18px; }
   .obfound li { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border: 1px solid var(--line-2); border-radius: 999px; font-size: 14px; }
   .obfound .off { opacity: .45; text-decoration: line-through; }
+  .maker { color: var(--faint); font-size: 12.5px; margin: 0; }
+  .onboard .maker { padding-bottom: 22px; }
   .obact { position: sticky; bottom: 0; display: flex; justify-content: flex-start; align-items: center; gap: 14px; margin-top: 18px; padding: 18px 0 22px; background: linear-gradient(transparent, var(--bg) 40%); }
 
   /* Dialogs and toast */

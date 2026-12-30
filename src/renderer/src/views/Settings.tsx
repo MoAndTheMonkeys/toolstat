@@ -282,7 +282,7 @@ export function SettingsView({ snap, toast, rescan, name, color }: { snap: AppSn
     window: <>
       <h2>Version</h2>
       <div className="card"><div className="srow">
-        <div><div className="t">Toolstat {snap.appVersion}</div><div className="d">{updateLine(snap.update)}</div></div>
+        <div><div className="t">Toolstat {snap.appVersion}</div><div className="d">{updateLine(snap.update)}</div><p className="maker">Made by MO and The Monkeys</p></div>
         {snap.update.phase === "ready" ? <button className="btn primary" onClick={() => void api.installUpdate()}>Update</button>
           : <button className="btn" disabled={snap.update.phase !== "idle"} onClick={() => void api.checkUpdate()}>Check for updates</button>}
       </div></div>
